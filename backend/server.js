@@ -13,6 +13,7 @@ if (!PORT) throw new Error("PORT environment variable must be set.");
 const allowedOrigins = [
   process.env.FRONTEND_URL || 'http://localhost:3002',
   'http://localhost:3002',
+  'https://devmind-omega.vercel.app',
 ];
 app.use(cors({
   origin: (origin, callback) => {
@@ -41,3 +42,5 @@ app.get('/', (req, res) => {
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
+
+module.exports = app;
