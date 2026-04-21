@@ -1,16 +1,25 @@
 const express = require('express');
 const router = express.Router();
-const db = require('../database');
+const Chat = require('../models/Chat');
+const Message = require('../models/Message');
 const authMiddleware = require('../middleware/authMiddleware');
 
 router.use(authMiddleware);
 
+// Helper to format documents for frontend (converting _id to id)
+const formatDoc = (doc) => {
+  const obj = doc.toObject();
+  obj.id = obj._id;
+  delete obj._id;
+  delete obj.__v;
+  return obj;
+};
+
 // Get all chats for a user
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
-    const stmt = db.prepare('SELECT * FROM chats WHERE user_id = ? ORDER BY created_at DESC');
-    const chats = stmt.all(req.user.id);
-    res.json(chats);
+    const chats = await Chat.find({ user_id: req.user.id }).sort({ created_at: -1 });
+    res.json(chats.map(formatDoc));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error fetching chats' });
@@ -18,12 +27,15 @@ router.get('/', (req, res) => {
 });
 
 // Create a new chat
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const { title } = req.body;
-    const stmt = db.prepare('INSERT INTO chats (user_id, title) VALUES (?, ?)');
-    const info = stmt.run(req.user.id, title || 'New Chat');
-    res.status(201).json({ id: info.lastInsertRowid, title: title || 'New Chat' });
+    const chat = new Chat({
+      user_id: req.user.id,
+      title: title || 'New Chat'
+    });
+    await chat.save();
+    res.status(201).json({ id: chat._id, title: chat.title });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error creating chat' });
@@ -31,19 +43,17 @@ router.post('/', (req, res) => {
 });
 
 // Get messages for a specific chat
-router.get('/:id/messages', (req, res) => {
+router.get('/:id/messages', async (req, res) => {
   try {
     // verify chat belongs to user
-    const chatStmt = db.prepare('SELECT * FROM chats WHERE id = ? AND user_id = ?');
-    const chat = chatStmt.get(req.params.id, req.user.id);
+    const chat = await Chat.findOne({ _id: req.params.id, user_id: req.user.id });
     
     if (!chat) {
         return res.status(404).json({ error: 'Chat not found' });
     }
 
-    const msgStmt = db.prepare('SELECT * FROM messages WHERE chat_id = ? ORDER BY timestamp ASC');
-    const messages = msgStmt.all(req.params.id);
-    res.json(messages);
+    const messages = await Message.find({ chat_id: req.params.id }).sort({ timestamp: 1 });
+    res.json(messages.map(formatDoc));
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error fetching messages' });
@@ -57,24 +67,23 @@ router.post('/:id/messages', async (req, res) => {
 
   try {
     // Verify chat ownership
-    const chatStmt = db.prepare('SELECT * FROM chats WHERE id = ? AND user_id = ?');
-    const chat = chatStmt.get(req.params.id, req.user.id);
+    const chat = await Chat.findOne({ _id: req.params.id, user_id: req.user.id });
     
     if (!chat) {
         return res.status(404).json({ error: 'Chat not found' });
     }
 
     // Insert User Message
-    const stmt = db.prepare('INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)');
-    stmt.run(req.params.id, 'user', content);
+    const userMessage = new Message({ chat_id: req.params.id, role: 'user', content });
+    await userMessage.save();
 
     // If skipAI is true (agent page sends its own AI response), just persist
     if (skipAI) {
-      const responseMessages = [{ role: 'user', content }];
+      const responseMessages = [formatDoc(userMessage)];
       if (aiContent) {
-        const stmtAi = db.prepare('INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)');
-        const aiInfo = stmtAi.run(req.params.id, 'ai', aiContent);
-        responseMessages.push({ id: aiInfo.lastInsertRowid, role: 'ai', content: aiContent });
+        const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiContent });
+        await aiMessage.save();
+        responseMessages.push(formatDoc(aiMessage));
       }
       return res.status(201).json(responseMessages);
     }
@@ -95,12 +104,12 @@ router.post('/:id/messages', async (req, res) => {
       console.error('Gemini API Error:', apiError);
     }
     
-    const stmtAi = db.prepare('INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)');
-    const aiInfo = stmtAi.run(req.params.id, 'ai', aiResponse);
+    const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiResponse });
+    await aiMessage.save();
 
     res.status(201).json([
-        { role: 'user', content },
-        { id: aiInfo.lastInsertRowid, role: 'ai', content: aiResponse }
+        formatDoc(userMessage),
+        formatDoc(aiMessage)
     ]);
   } catch (error) {
     console.error(error);
@@ -109,15 +118,19 @@ router.post('/:id/messages', async (req, res) => {
 });
 
 // Rename a chat
-router.patch('/:id', (req, res) => {
+router.patch('/:id', async (req, res) => {
   try {
     const { title } = req.body;
     if (!title || !title.trim()) return res.status(400).json({ error: 'Title is required' });
-    const chatStmt = db.prepare('SELECT * FROM chats WHERE id = ? AND user_id = ?');
-    const chat = chatStmt.get(req.params.id, req.user.id);
+    
+    const chat = await Chat.findOneAndUpdate(
+      { _id: req.params.id, user_id: req.user.id },
+      { title: title.trim() },
+      { new: true }
+    );
+    
     if (!chat) return res.status(404).json({ error: 'Chat not found' });
-    db.prepare('UPDATE chats SET title = ? WHERE id = ?').run(title.trim(), req.params.id);
-    res.json({ id: req.params.id, title: title.trim() });
+    res.json({ id: chat._id, title: chat.title });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error updating chat' });
@@ -125,15 +138,15 @@ router.patch('/:id', (req, res) => {
 });
 
 // Delete a chat and all its messages
-router.delete('/:id', (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
-    const chatStmt = db.prepare('SELECT * FROM chats WHERE id = ? AND user_id = ?');
-    const chat = chatStmt.get(req.params.id, req.user.id);
+    const chat = await Chat.findOne({ _id: req.params.id, user_id: req.user.id });
     if (!chat) {
       return res.status(404).json({ error: 'Chat not found' });
     }
-    db.prepare('DELETE FROM messages WHERE chat_id = ?').run(req.params.id);
-    db.prepare('DELETE FROM chats WHERE id = ?').run(req.params.id);
+    
+    await Message.deleteMany({ chat_id: req.params.id });
+    await Chat.deleteOne({ _id: req.params.id });
     res.status(200).json({ success: true });
   } catch (error) {
     console.error(error);
@@ -142,4 +155,3 @@ router.delete('/:id', (req, res) => {
 });
 
 module.exports = router;
-

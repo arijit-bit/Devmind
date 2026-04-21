@@ -1,4 +1,4 @@
-const API_URL = 'http://localhost:3001/api';
+const API_URL = (process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001') + '/api';
 
 export const fetchWithAuth = async (endpoint: string, options: RequestInit = {}) => {
   let token = '';

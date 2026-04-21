@@ -588,9 +588,13 @@ export function AgentWorkspacePanel() {
                     </div>
                   )}
                 </TabsContent>
-                <TabsContent value="preview" className="absolute inset-0 m-0 border-0">
+                {/* Preview/Terminal — always mounted, just hidden when not active to preserve terminal state across tab switches */}
+                <div
+                  className="absolute inset-0 m-0 border-0"
+                  style={{ display: (logFullscreen ? "log" : activeTab) === "preview" ? "block" : "none" }}
+                >
                   <PreviewTerminal projectName={projectName} />
-                </TabsContent>
+                </div>
 
                 {/* Log fullscreen tab content */}
                 {logFullscreen && (

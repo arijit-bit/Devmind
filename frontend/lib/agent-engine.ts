@@ -191,7 +191,6 @@ export function getStarterVFS(projectName: string, projectType: string): Virtual
           typescript: "^5",
           "@types/node": "^20",
           "@types/react": "^18",
-          tailwindcss: "^3",
         },
       },
       null,
@@ -202,14 +201,39 @@ export function getStarterVFS(projectName: string, projectType: string): Virtual
       null,
       2
     ),
+    // Pin Turbopack workspace root so Next.js doesn't pick a wrong root from
+    // parent package-lock.json files (fixes: Can't resolve 'tailwindcss')
+    "next.config.js": `/** @type {import('next').NextConfig} */\nconst nextConfig = {\n  turbopack: {\n    root: __dirname,\n  },\n};\nmodule.exports = nextConfig;\n`,
   };
 
   if (projectType.toLowerCase().includes("next") || projectType.toLowerCase().includes("react")) {
     return {
       ...base,
-      "app/layout.tsx": `import type { Metadata } from 'next';\n\nexport const metadata: Metadata = { title: '${projectName}' };\n\nexport default function RootLayout({ children }: { children: React.ReactNode }) {\n  return (\n    <html lang="en">\n      <body>{children}</body>\n    </html>\n  );\n}\n`,
+      // Use Tailwind CDN (Play CDN) instead of PostCSS build-time processing.
+      // PostCSS Tailwind causes Turbopack to hang on "Compiling /..." indefinitely.
+      // CDN approach: zero build deps, instant compilation, classes work immediately.
+      "app/layout.tsx": `import type { Metadata } from 'next';
+import './globals.css';
+
+export const metadata: Metadata = { title: '${projectName}' };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        {/* Tailwind CSS Play CDN — for development only */}
+        <script src="https://cdn.tailwindcss.com"></script>
+      </head>
+      <body>{children}</body>
+    </html>
+  );
+}
+`,
       "app/page.tsx": `export default function Home() {\n  return (\n    <main className="flex min-h-screen flex-col items-center justify-center p-24">\n      <h1 className="text-4xl font-bold">${projectName}</h1>\n      <p className="mt-4 text-gray-500">Built with DevMind AI</p>\n    </main>\n  );\n}\n`,
-      "app/globals.css": `@tailwind base;\n@tailwind components;\n@tailwind utilities;\n`,
+      "app/globals.css": `/* Global styles */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; }
+`,
     };
   }
 

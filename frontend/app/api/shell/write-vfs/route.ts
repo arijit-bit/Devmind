@@ -10,7 +10,7 @@
  * ⚠️  DEVELOPMENT ONLY — disabled in production.
  */
 
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, mkdirSync, rmSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { tmpdir } from "os";
 
@@ -49,7 +49,34 @@ export async function POST(request: Request): Promise<Response> {
       fileCount++;
     }
 
-    console.log(`[SHELL] ✅ ${fileCount} files written to ${workDir}`);
+    // ── Always inject next.config.js ──────────────────────────────────────────
+    // Pins turbopack.root to __dirname so Next.js doesn't walk up the directory
+    // tree, pick a lockfile from the user's home dir, and cause module resolution
+    // to fail (e.g. "Can't resolve 'tailwindcss' in C:\Users\...\Temp").
+    const nextConfig = `/** @type {import('next').NextConfig} */
+const nextConfig = {
+  // Pin the Turbopack workspace root to THIS directory.
+  turbopack: {
+    root: __dirname,
+  },
+};
+module.exports = nextConfig;
+`;
+    writeFileSync(join(workDir, "next.config.js"), nextConfig, "utf-8");
+
+    // ── Remove stale PostCSS/Tailwind build configs if they exist ─────────────
+    // We now use the Tailwind CDN script instead of PostCSS build-time processing.
+    // Stale postcss.config.js or tailwind.config.js from old runs will cause
+    // Turbopack to hang on "Compiling /..." trying to resolve tailwindcss.
+    for (const stale of ["postcss.config.js", "tailwind.config.js", "postcss.config.cjs"]) {
+      const stalePath = join(workDir, stale);
+      if (existsSync(stalePath)) {
+        rmSync(stalePath);
+        console.log(`[SHELL] 🧹 Removed stale config: ${stale}`);
+      }
+    }
+
+    console.log(`[SHELL] ✅ ${fileCount} files written to ${workDir} (+ injected next.config.js, removed stale postcss/tailwind)`);
     return new Response(JSON.stringify({ workDir, fileCount }), {
       status: 200,
       headers: { "Content-Type": "application/json" },
