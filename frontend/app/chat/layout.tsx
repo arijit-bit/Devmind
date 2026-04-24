@@ -247,12 +247,12 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
           <div className="flex items-center gap-2">
             <Link href="/analizer">
               <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">
-                <Bot size={13} className="text-primary" /> Analizer
+                <Bot size={13} className="text-primary" /> <span className="max-[500px]:hidden">Analizer</span>
               </Button>
             </Link>
             <Link href="/agent">
               <Button size="sm" variant="secondary" className="h-8 gap-1.5 text-xs bg-muted/60 hover:bg-muted font-medium text-foreground">
-                <Hammer size={13} className="text-primary" /> Open Environment
+                <Hammer size={13} className="text-primary" /> <span className="max-[500px]:hidden">Open Environment</span>
               </Button>
             </Link>
           </div>
