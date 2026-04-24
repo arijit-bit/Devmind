@@ -50,8 +50,8 @@ export default function ChatIndexPage() {
         
         {/* Welcome Header */}
         <div className="flex flex-col items-center mb-8">
-           <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-6 ring-1 ring-primary/20 shadow-lg shadow-primary/5">
-             <Sparkles className="w-8 h-8 text-primary" />
+           <div className="w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center mb-6 ring-1 ring-primary/20">
+             <Sparkles className="w-8 h-8 text-primary" strokeWidth={1.5} />
            </div>
            <h2 className="text-2xl font-semibold text-foreground tracking-tight">What do you want to build today?</h2>
            <p className="mt-2 text-sm max-w-sm">I'm DevMind, your AI engineering assistant. Let's create something amazing.</p>
@@ -60,7 +60,7 @@ export default function ChatIndexPage() {
         {/* Input Bar */}
         <form
           onSubmit={handleSend}
-          className="relative flex items-center bg-card shadow-2xl border border-border overflow-hidden rounded-xl ring-1 ring-primary/5 focus-within:ring-primary/40 focus-within:shadow-primary/5 transition-all duration-300 mx-auto w-full"
+          className="relative flex items-center bg-card border border-border overflow-hidden rounded-xl ring-1 ring-primary/5 focus-within:ring-primary/40 transition-all duration-300 mx-auto w-full"
         >
           <Input
             value={inputVal}
@@ -73,9 +73,9 @@ export default function ChatIndexPage() {
             type="submit"
             size="icon"
             disabled={!inputVal.trim() || loading}
-            className="mx-2 h-10 w-10 rounded-xl text-primary-foreground bg-primary transition-all duration-200 shadow-md flex-shrink-0 cursor-pointer"
+            className="mx-2 h-10 w-10 rounded-lg text-primary-foreground bg-primary transition-all duration-200 flex-shrink-0 cursor-pointer"
           >
-            {loading ? <span className="animate-pulse flex items-center justify-center"><Sparkles size={16}/></span> : <Send size={18} />}
+            {loading ? <span className="animate-pulse flex items-center justify-center"><Sparkles size={16} strokeWidth={1.5} /></span> : <Send size={18} strokeWidth={1.5} />}
           </Button>
         </form>
         

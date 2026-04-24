@@ -36,7 +36,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex h-screen w-full items-center justify-center bg-background text-foreground font-mono">
+    <div className="flex h-screen w-full items-center justify-center bg-background text-foreground">
       <div className="w-full max-w-sm space-y-6">
         <div className="space-y-2 text-center border-b border-border pb-4">
           <h1 className="text-2xl font-semibold tracking-tight">Create Account</h1>
@@ -80,7 +80,7 @@ export default function RegisterPage() {
               className="bg-background border-input"
             />
           </div>
-          <Button type="submit" className="w-full font-mono bg-primary text-primary-foreground hover:bg-primary/90" disabled={loading}>
+          <Button type="submit" className="w-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={loading}>
             {loading ? "Creating..." : "Sign Up"}
           </Button>
         </form>

@@ -122,7 +122,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const cancelEdit = () => setEditingId(null);
 
   return (
-    <div className="dark flex h-screen overflow-hidden bg-background font-mono text-foreground">
+    <div className="dark flex h-screen overflow-hidden bg-background text-foreground font-sans">
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-20 md:hidden" onClick={() => setSidebarOpen(false)} />
@@ -132,7 +132,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       <aside
         className={`absolute md:relative z-30 h-full flex flex-col transition-all duration-300 ease-in-out bg-card/95 backdrop-blur-xl md:bg-card/50 overflow-hidden shrink-0
           ${sidebarOpen
-            ? "w-64 translate-x-0 border-r border-border shadow-2xl md:shadow-none"
+            ? "w-64 translate-x-0 border-r border-border"
             : "w-64 -translate-x-full md:w-0 md:translate-x-0 md:border-r-0"}`}
       >
         <div className="flex items-center justify-between p-4 pb-2">
