@@ -88,6 +88,19 @@ router.post('/:id/messages', async (req, res) => {
       return res.status(201).json(responseMessages);
     }
 
+    // ── Build Context-Aware Prompt ──
+    const previousMessages = await Message.find({ chat_id: req.params.id, role: 'user' }).sort({ timestamp: 1 });
+    
+    // Filter out the newly saved userMessage just to be safe
+    const previousUserRequests = previousMessages
+      .filter(m => m._id.toString() !== userMessage._id.toString())
+      .map(m => m.content);
+
+    let finalPrompt = content;
+    if (previousUserRequests.length > 0) {
+      finalPrompt = `${previousUserRequests.join('\n')}\nthese were previous user request, if current user request is relevent from it use this as context,\ncurrent user request : ${content}`;
+    }
+
     // ── Isolated API Calling Functions ──
     const callRaiden = async (prompt) => {
       const url = new URL("https://api.raiden.ovh/ai/generate");
@@ -155,7 +168,7 @@ router.post('/:id/messages', async (req, res) => {
     
     const tryModel = async (name, fn) => {
         try {
-            aiResponse = await fn(content);
+            aiResponse = await fn(finalPrompt);
             usedModel = name;
             return true;
         } catch (e) {
