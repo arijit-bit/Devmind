@@ -7,6 +7,7 @@ import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { MessageSquare, Plus, LogOut, Menu, PanelLeftClose, Trash2, Hammer, Pencil, Check, X, Bot } from "lucide-react";
 import { toast } from "sonner";
+import { SettingsModal } from "@/components/settings-modal";
 
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   const [chats, setChats] = useState<any[]>([]);
@@ -228,9 +229,12 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
             </div>
             <span className="text-sm truncate font-semibold">{user?.name}</span>
           </div>
-          <Button variant="ghost" size="icon" onClick={handleLogout} title="Logout">
-            <LogOut size={16} className="text-muted-foreground" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <SettingsModal user={user} onUpdateUser={setUser} />
+            <Button variant="ghost" size="icon" onClick={handleLogout} title="Logout">
+              <LogOut size={16} className="text-muted-foreground" />
+            </Button>
+          </div>
         </div>
       </aside>
 

@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, Sparkles, Cpu } from "lucide-react";
+import { Send, Sparkles, Bot } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -117,16 +117,12 @@ export default function ChatSessionPage() {
 
         {isSending && (
           <div className="flex flex-col max-w-3xl mx-auto w-full space-y-1 items-start">
-            <span className="text-xs pl-2 font-bold text-muted-foreground uppercase opacity-70 tracking-widest">
-              DevMind
-            </span>
-            <div className="bg-muted/40 text-foreground border border-border/50 dark:bg-card/30 rounded-xl rounded-tl-sm px-5 py-4 text-sm flex items-center gap-2 max-w-[85%]">
+            <div className="px-2 py-4 text-sm flex items-center gap-2 max-w-[85%]">
               <div className="flex space-x-1.5">
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce"></div>
               </div>
-              <span className="text-muted-foreground ml-2 text-xs font-semibold animate-pulse">Thinking...</span>
             </div>
           </div>
         )}
@@ -150,13 +146,13 @@ export default function ChatSessionPage() {
         )}
         <form
           onSubmit={sendMessage}
-          className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 pl-2 ${
+          className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 pl-4 ${
             isEmpty ? "max-w-2xl mx-auto bg-card border border-border rounded-xl shadow-2xl" : "max-w-3xl mx-auto bg-card border border-border rounded-xl"
           }`}
         >
           <DropdownMenu>
-            <DropdownMenuTrigger className="h-auto p-3 text-muted-foreground hover:text-foreground bg-transparent border-0 cursor-pointer rounded-xl flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50">
-              <Cpu className="w-5 h-5" />
+            <DropdownMenuTrigger className="h-auto py-3 pr-2 text-muted-foreground hover:text-foreground bg-transparent border-0 cursor-pointer flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50">
+              <Bot className="w-5 h-5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
               {models.map(m => (

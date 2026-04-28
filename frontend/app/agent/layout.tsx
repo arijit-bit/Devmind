@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { AgentProvider, useAgent } from "./agent-context";
 import { AgentWorkspacePanel } from "./workspace-panel";
 import { ProjectInitModal } from "./project-init-modal";
+import { SettingsModal } from "@/components/settings-modal";
 
 export default function AgentLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -244,9 +245,12 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
             </div>
             <span className="text-sm truncate font-semibold">{user?.name}</span>
           </div>
-          <Button variant="ghost" size="icon" onClick={handleLogout} title="Logout">
-            <LogOut size={15} className="text-muted-foreground" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <SettingsModal user={user} onUpdateUser={setUser} />
+            <Button variant="ghost" size="icon" onClick={handleLogout} title="Logout">
+              <LogOut size={15} className="text-muted-foreground" />
+            </Button>
+          </div>
         </div>
       </aside>
 
