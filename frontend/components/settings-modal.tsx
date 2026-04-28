@@ -68,10 +68,8 @@ export function SettingsModal({ user, onUpdateUser }: { user: any; onUpdateUser:
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" title="Settings">
-          <Settings size={15} className="text-muted-foreground" />
-        </Button>
+      <DialogTrigger render={<Button variant="ghost" size="icon" title="Settings" />}>
+        <Settings size={15} className="text-muted-foreground" />
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px] font-sans">
         <DialogHeader>
