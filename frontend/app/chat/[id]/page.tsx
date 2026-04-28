@@ -132,23 +132,7 @@ export default function ChatSessionPage() {
           </div>
         ))}
 
-        {isSending && messages.length === 1 ? (
-          <div className="flex flex-col items-center justify-center mt-20 space-y-6">
-            <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-2 ring-1 ring-primary/20 animate-pulse">
-              <Sparkles className="w-8 h-8 text-primary" />
-            </div>
-            <div className="flex space-x-2">
-              <div className="h-3 w-3 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-              <div className="h-3 w-3 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-              <div className="h-3 w-3 bg-primary/70 rounded-full animate-bounce"></div>
-            </div>
-            {statusMessage && (
-              <div className="text-lg font-semibold animate-pulse text-foreground tracking-tight">
-                {statusMessage}
-              </div>
-            )}
-          </div>
-        ) : isSending ? (
+        {isSending && (
           <div className="flex flex-col max-w-3xl mx-auto w-full space-y-1 items-start">
             <div className="px-2 py-4 text-sm flex items-center gap-3 max-w-[85%] text-muted-foreground">
               <div className="flex space-x-1.5">
@@ -159,7 +143,7 @@ export default function ChatSessionPage() {
               {statusMessage && <span className="text-xs font-medium animate-pulse">{statusMessage}</span>}
             </div>
           </div>
-        ) : null}
+        )}
       </div>
 
       {/* Input — center when empty, docked at bottom otherwise */}
