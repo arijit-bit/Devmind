@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Settings, Moon, Sun, Laptop } from "lucide-react";
+import { ModeToggle } from "@/components/mode-toggle";
 
 export function SettingsModal({ user, onUpdateUser }: { user: any; onUpdateUser: (u: any) => void }) {
   const [open, setOpen] = useState(false);
@@ -82,31 +83,9 @@ export function SettingsModal({ user, onUpdateUser }: { user: any; onUpdateUser:
         <div className="grid gap-6 py-4">
           <div className="space-y-4">
             <h4 className="text-sm font-medium leading-none">Appearance</h4>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant={mounted && theme === "light" ? "default" : "outline"}
-                className="w-full justify-start gap-2"
-                onClick={() => setTheme("light")}
-              >
-                <Sun size={14} /> Light
-              </Button>
-              <Button
-                type="button"
-                variant={mounted && theme === "dark" ? "default" : "outline"}
-                className="w-full justify-start gap-2"
-                onClick={() => setTheme("dark")}
-              >
-                <Moon size={14} /> Dark
-              </Button>
-              <Button
-                type="button"
-                variant={mounted && theme === "system" ? "default" : "outline"}
-                className="w-full justify-start gap-2"
-                onClick={() => setTheme("system")}
-              >
-                <Laptop size={14} /> System
-              </Button>
+            <div className="flex items-center justify-between border rounded-md p-3">
+              <span className="text-sm text-muted-foreground">Select your theme preference</span>
+              <ModeToggle />
             </div>
           </div>
           

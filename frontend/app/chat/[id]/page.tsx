@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, Sparkles, Bot } from "lucide-react";
+import { Send, Sparkles, MousePointerClick } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,6 +16,7 @@ export default function ChatSessionPage() {
   const [inputVal, setInputVal] = useState("");
   const [loading, setLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [selectedModel, setSelectedModel] = useState("auto");
 
@@ -51,6 +52,20 @@ export default function ChatSessionPage() {
     setIsSending(true);
     setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: userMessage }]);
 
+    let statusInterval: NodeJS.Timeout | undefined;
+    if (messages.length === 0) {
+      setStatusMessage("Analyzing request...");
+      let step = 0;
+      statusInterval = setInterval(() => {
+        step++;
+        if (step === 1) setStatusMessage("Selecting model...");
+        else if (step === 2) setStatusMessage("Fetching answer...");
+        else if (statusInterval) clearInterval(statusInterval);
+      }, 1000);
+    } else {
+      setStatusMessage("");
+    }
+
     // Auto-rename if this is the first message
     if (messages.length === 0) {
       try {
@@ -75,6 +90,8 @@ export default function ChatSessionPage() {
       setMessages((prev) => prev.filter((m) => m.content !== userMessage));
     } finally {
       setIsSending(false);
+      setStatusMessage("");
+      if (statusInterval) clearInterval(statusInterval);
     }
   };
 
@@ -117,12 +134,13 @@ export default function ChatSessionPage() {
 
         {isSending && (
           <div className="flex flex-col max-w-3xl mx-auto w-full space-y-1 items-start">
-            <div className="px-2 py-4 text-sm flex items-center gap-2 max-w-[85%]">
+            <div className="px-2 py-4 text-sm flex items-center gap-3 max-w-[85%] text-muted-foreground">
               <div className="flex space-x-1.5">
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce"></div>
               </div>
+              {statusMessage && <span className="text-xs font-medium animate-pulse">{statusMessage}</span>}
             </div>
           </div>
         )}
@@ -152,7 +170,7 @@ export default function ChatSessionPage() {
         >
           <DropdownMenu>
             <DropdownMenuTrigger className="h-auto py-3 pr-2 text-muted-foreground hover:text-foreground bg-transparent border-0 cursor-pointer flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50">
-              <Bot className="w-5 h-5" />
+              <MousePointerClick className="w-5 h-5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
               {models.map(m => (

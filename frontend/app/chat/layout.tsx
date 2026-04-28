@@ -123,7 +123,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const cancelEdit = () => setEditingId(null);
 
   return (
-    <div className="dark flex h-screen overflow-hidden bg-background text-foreground font-sans">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground font-sans">
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-20 md:hidden" onClick={() => setSidebarOpen(false)} />

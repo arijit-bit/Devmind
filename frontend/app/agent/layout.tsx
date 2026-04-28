@@ -132,7 +132,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="dark flex h-screen overflow-hidden bg-background font-mono text-foreground">
+    <div className="flex h-screen overflow-hidden bg-background font-mono text-foreground">
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-20 md:hidden" onClick={() => setSidebarOpen(false)} />
