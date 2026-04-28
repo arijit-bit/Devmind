@@ -169,7 +169,7 @@ export default function ChatSessionPage() {
           }`}
         >
           <DropdownMenu>
-            <DropdownMenuTrigger className="h-auto py-3 pr-2 text-muted-foreground hover:text-foreground bg-transparent border-0 cursor-pointer flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50">
+            <DropdownMenuTrigger className="h-auto py-3 pr-2 text-muted-foreground hover:text-foreground bg-inherit border-0 cursor-pointer flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50">
               <MousePointerClick className="w-5 h-5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
@@ -189,7 +189,7 @@ export default function ChatSessionPage() {
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             placeholder={`Ask a question... (Model: ${models.find(m => m.id === selectedModel)?.name})`}
-            className="flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-4 h-auto text-sm"
+            className="pl-[15px] flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-4 h-auto text-sm"
             autoFocus
           />
           <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-10 w-10 rounded-xl bg-primary text-primary-foreground cursor-pointer">
