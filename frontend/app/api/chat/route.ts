@@ -116,18 +116,121 @@ function buildChatPrompt(messages: Message[]): string {
  */
 export async function POST(request: Request): Promise<Response> {
     try {
-        // Step 1: Parse and validate
         const body: unknown = await request.json();
         const { messages } = validateRequest(body);
-
-        // Step 2: Build the prompt
+        const selectedModel = (body as any).selectedModel || 'auto';
         const prompt = buildChatPrompt(messages);
 
-        // Step 3: Get streaming response from Raiden AI (with fail-safe)
-        const stream = await raidenAIStream(prompt, false, "chat");
+        // Simulated streaming function
+        const simulateStream = (text: string) => {
+            const encoder = new TextEncoder();
+            const words = text.split(" ");
+            let wordIndex = 0;
+            return new ReadableStream<Uint8Array>({
+                async pull(controller) {
+                    if (wordIndex >= words.length) {
+                        controller.close();
+                        return;
+                    }
+                    const chunk = words[wordIndex] + (wordIndex < words.length - 1 ? " " : "");
+                    controller.enqueue(encoder.encode(chunk));
+                    wordIndex++;
+                    await new Promise((resolve) => setTimeout(resolve, 18 + Math.random() * 12));
+                },
+            });
+        };
 
-        // Step 4: Return the stream
-        return new Response(stream, {
+        const callRaiden = async () => {
+            const url = new URL("https://api.raiden.ovh/ai/generate");
+            url.searchParams.set("model", "claude-sonnet-4");
+            url.searchParams.set("text", prompt);
+            const res = await fetch(url.toString());
+            if (!res.ok) throw new Error("Raiden failed");
+            const data = await res.json();
+            if (!data.success) throw new Error("Raiden success=false");
+            return data.generated_text;
+        };
+
+        const callGemini = async () => {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            if (!res.ok) throw new Error("Gemini failed");
+            const data = await res.json();
+            return data.candidates[0].content.parts[0].text;
+        };
+
+        const callGroq = async () => {
+            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${process.env.GROQ_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: "llama-3.1-8b-instant",
+                    messages: [{ role: "user", content: prompt }]
+                })
+            });
+            if (!res.ok) throw new Error("Groq failed");
+            const data = await res.json();
+            return data.choices[0].message.content;
+        };
+
+        const callOpenRouter = async () => {
+            const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`
+                },
+                body: JSON.stringify({
+                    model: "openai/gpt-3.5-turbo",
+                    messages: [{ role: "user", content: prompt }]
+                })
+            });
+            if (!res.ok) throw new Error("OpenRouter failed");
+            const data = await res.json();
+            return data.choices[0].message.content;
+        };
+
+        let aiResponse = "";
+        let failureLog: string[] = [];
+
+        const tryModel = async (name: string, fn: () => Promise<string>) => {
+            try {
+                aiResponse = await fn();
+                return true;
+            } catch (e: any) {
+                console.error(`${name} failed:`, e.message);
+                failureLog.push(`${name} fails`);
+                return false;
+            }
+        };
+
+        const targetModel = selectedModel || 'auto';
+        let success = false;
+
+        if (targetModel === 'auto') {
+            success = await tryModel('raiden', callRaiden);
+            if (!success) success = await tryModel('gemini', callGemini);
+            if (!success) success = await tryModel('groq', callGroq);
+            if (!success) success = await tryModel('openrouter', callOpenRouter);
+        } else {
+            if (targetModel === 'raiden') success = await tryModel('raiden', callRaiden);
+            else if (targetModel === 'gemini') success = await tryModel('gemini', callGemini);
+            else if (targetModel === 'groq') success = await tryModel('groq', callGroq);
+            else if (targetModel === 'openrouter') success = await tryModel('openrouter', callOpenRouter);
+        }
+
+        if (!success) {
+            aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");
+        }
+
+        return new Response(simulateStream(aiResponse), {
             headers: {
                 "Content-Type": "text/plain; charset=utf-8",
                 "Cache-Control": "no-cache",
@@ -135,22 +238,10 @@ export async function POST(request: Request): Promise<Response> {
             },
         });
     } catch (error: unknown) {
-        const message =
-            error instanceof Error ? error.message : "An unexpected error occurred";
-
-        // Determine status code based on error type
-        let status = 500;
-        if (message.includes("must contain") || message.includes("must have")) {
-            status = 400;
-        } else if (message.includes("timed out")) {
-            status = 504;
-        } else if (message.includes("rate limit") || message.includes("429")) {
-            status = 429;
-        }
-
+        const message = error instanceof Error ? error.message : "An unexpected error occurred";
         return new Response(
             JSON.stringify({ error: message, code: "API_ERROR" }),
-            { status, headers: { "Content-Type": "application/json" } }
+            { status: 500, headers: { "Content-Type": "application/json" } }
         );
     }
 }

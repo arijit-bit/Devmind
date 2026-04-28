@@ -62,7 +62,7 @@ router.get('/:id/messages', async (req, res) => {
 
 // Post a new message and get an AI response
 router.post('/:id/messages', async (req, res) => {
-  const { content, skipAI, aiContent } = req.body;
+  const { content, skipAI, aiContent, selectedModel } = req.body;
   if (!content) return res.status(400).json({ error: 'Content is required' });
 
   try {
@@ -88,23 +88,111 @@ router.post('/:id/messages', async (req, res) => {
       return res.status(201).json(responseMessages);
     }
 
-    // ── Gemini AI integration (for regular chat, not agent) ──
-    let aiResponse = "Error communicating with AI.";
-    try {
+    // ── Isolated API Calling Functions ──
+    const callRaiden = async (prompt) => {
+      const url = new URL("https://api.raiden.ovh/ai/generate");
+      url.searchParams.set("model", "claude-sonnet-4");
+      url.searchParams.set("text", prompt);
+      const response = await fetch(url.toString(), {
+          method: "GET",
+          headers: { Accept: "application/json" }
+      });
+      if (!response.ok) throw new Error("Raiden API returned " + response.status);
+      const data = await response.json();
+      if (!data.success) throw new Error("Raiden API success=false");
+      return data.generated_text;
+    };
+
+    const callGemini = async (prompt) => {
       const { GoogleGenAI } = require("@google/genai");
       const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
       const geminiResult = await ai.models.generateContent({
         model: "gemini-2.5-flash-lite",
-        contents: content,
+        contents: prompt,
       });
-      if (geminiResult.text) {
-        aiResponse = geminiResult.text;
-      }
-    } catch (apiError) {
-      console.error('Gemini API Error:', apiError);
+      if (!geminiResult.text) throw new Error("Empty Gemini response");
+      return geminiResult.text;
+    };
+
+    const callGroq = async (prompt) => {
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${process.env.GROQ_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: "llama-3.1-8b-instant",
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+      if (!response.ok) throw new Error("Groq API returned " + response.status);
+      const data = await response.json();
+      return data.choices[0].message.content;
+    };
+
+    const callOpenRouter = async (prompt) => {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: "openai/gpt-3.5-turbo",
+          messages: [{ role: "user", content: prompt }]
+        })
+      });
+      if (!response.ok) throw new Error("OpenRouter API returned " + response.status);
+      const data = await response.json();
+      return data.choices[0].message.content;
+    };
+
+    // ── AI Fallback Integration ──
+    let aiResponse = "";
+    let usedModel = "";
+    let failureLog = [];
+    
+    const tryModel = async (name, fn) => {
+        try {
+            aiResponse = await fn(content);
+            usedModel = name;
+            return true;
+        } catch (e) {
+            console.error(`${name} failed:`, e.message);
+            failureLog.push(`${name} fails`);
+            return false;
+        }
+    };
+
+    const targetModel = selectedModel || 'auto';
+
+    if (targetModel === 'auto') {
+        // Fallback chain
+        let success = await tryModel('raiden', callRaiden);
+        if (!success) success = await tryModel('gemini', callGemini);
+        if (!success) success = await tryModel('groq', callGroq);
+        if (!success) success = await tryModel('openrouter', callOpenRouter);
+
+        if (!success) {
+            aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");
+            usedModel = "none";
+        }
+    } else {
+        // Explicit model
+        let success = false;
+        if (targetModel === 'raiden') success = await tryModel('raiden', callRaiden);
+        else if (targetModel === 'gemini') success = await tryModel('gemini', callGemini);
+        else if (targetModel === 'groq') success = await tryModel('groq', callGroq);
+        else if (targetModel === 'openrouter') success = await tryModel('openrouter', callOpenRouter);
+
+        if (!success) {
+            aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");
+            usedModel = "none";
+        }
     }
     
-    const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiResponse });
+    const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiResponse, usedModel: usedModel });
     await aiMessage.save();
 
     res.status(201).json([

@@ -5,9 +5,10 @@ import { useParams } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, Sparkles } from "lucide-react";
+import { Send, Sparkles, Cpu } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 export default function ChatSessionPage() {
   const { id } = useParams();
@@ -16,8 +17,17 @@ export default function ChatSessionPage() {
   const [loading, setLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [selectedModel, setSelectedModel] = useState("auto");
 
   const chatId = Array.isArray(id) ? id[0] : id;
+
+  const models = [
+    { id: "auto", name: "Auto (Recommended)" },
+    { id: "raiden", name: "Raiden API" },
+    { id: "gemini", name: "Gemini" },
+    { id: "groq", name: "Groq" },
+    { id: "openrouter", name: "OpenRouter" }
+  ];
 
   useEffect(() => {
     if (!chatId) return;
@@ -56,7 +66,7 @@ export default function ChatSessionPage() {
     try {
       const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
         method: "POST",
-        body: JSON.stringify({ content: userMessage }),
+        body: JSON.stringify({ content: userMessage, selectedModel }),
       });
       const aiResponse = newDocs.find((m: any) => m.role === "ai");
       if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
@@ -83,8 +93,13 @@ export default function ChatSessionPage() {
         )}
         {messages.map((msg, i) => (
           <div key={msg.id || i} className={`flex flex-col max-w-3xl mx-auto w-full space-y-1 ${msg.role === "user" ? "items-end" : "items-start"}`}>
-            <span className="text-xs pl-2 font-bold text-muted-foreground uppercase opacity-70 tracking-widest">
+            <span className="text-xs pl-2 font-bold text-muted-foreground uppercase opacity-70 tracking-widest flex items-center gap-2">
               {msg.role === "user" ? "You" : "DevMind"}
+              {msg.role === "ai" && msg.usedModel && msg.usedModel !== "none" && (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary lowercase tracking-normal">
+                  via {msg.usedModel}
+                </span>
+              )}
             </span>
             <div className={`rounded-xl max-w-[85%] ${
               msg.role === "user"
@@ -135,15 +150,32 @@ export default function ChatSessionPage() {
         )}
         <form
           onSubmit={sendMessage}
-          className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 ${
+          className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 pl-2 ${
             isEmpty ? "max-w-2xl mx-auto bg-card border border-border rounded-xl shadow-2xl" : "max-w-3xl mx-auto bg-card border border-border rounded-xl"
           }`}
         >
+          <DropdownMenu>
+            <DropdownMenuTrigger className="h-auto p-3 text-muted-foreground hover:text-foreground bg-transparent border-0 cursor-pointer rounded-xl flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50">
+              <Cpu className="w-5 h-5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48">
+              {models.map(m => (
+                <DropdownMenuItem 
+                  key={m.id} 
+                  onClick={() => setSelectedModel(m.id)}
+                  className={selectedModel === m.id ? "bg-primary/10 text-primary font-medium" : "cursor-pointer"}
+                >
+                  {m.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <Input
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
-            placeholder="Send a message..."
-            className="flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-5 py-4 h-auto text-sm"
+            placeholder={`Ask a question... (Model: ${models.find(m => m.id === selectedModel)?.name})`}
+            className="flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-4 h-auto text-sm"
             autoFocus
           />
           <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-10 w-10 rounded-xl bg-primary text-primary-foreground cursor-pointer">
