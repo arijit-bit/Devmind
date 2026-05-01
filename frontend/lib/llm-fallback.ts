@@ -32,6 +32,7 @@ export const callOpenRouter = async (prompt: string) => {
     const data = await res.json();
     return data.choices[0].message.content;
 };
+//jzjsbcjzbjc
 
 export const callGemini = async (prompt: string) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
