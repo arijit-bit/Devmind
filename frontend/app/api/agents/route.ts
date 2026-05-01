@@ -157,6 +157,7 @@ async function runSingleAgent(agent: AgentDefinition, code: string): Promise<Age
 
     try {
         const prompt = buildAgentPrompt(agent.role, code, agent.instructions);
+        console.log(`[ANALYZER] Agent ${agent.name} starting analysis via CallAPI...`);
         const text = await CallAPI(prompt);
 
         return {

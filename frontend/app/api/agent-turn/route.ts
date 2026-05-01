@@ -35,6 +35,7 @@ export async function POST(request: Request): Promise<Response> {
         }
 
         // Call the unified LLM fallback mechanism
+        console.log(`[AGENT-TURN] Calling unified CallAPI for prompt length: ${prompt.length}`);
         const rawText = await CallAPI(prompt);
 
         return new Response(JSON.stringify({ rawText }), {
