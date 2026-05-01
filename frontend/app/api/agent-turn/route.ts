@@ -8,8 +8,7 @@
  * Response:  { rawText: string } — the raw Raiden AI response to be parsed by the client
  */
 
-import { raidenAI } from "@/lib/raiden";
-import { AGENT_TIMEOUT_MS } from "@/lib/config";
+import { CallAPI } from "@/lib/llm-fallback";
 
 interface AgentTurnRequestBody {
     prompt: string;
@@ -35,8 +34,8 @@ export async function POST(request: Request): Promise<Response> {
             );
         }
 
-        // Call Raiden with agent-type model preferences and fail-safe fallback
-        const rawText = await raidenAI(prompt, false, AGENT_TIMEOUT_MS, "agent");
+        // Call the unified LLM fallback mechanism
+        const rawText = await CallAPI(prompt);
 
         return new Response(JSON.stringify({ rawText }), {
             status: 200,

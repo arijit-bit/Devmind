@@ -14,8 +14,8 @@
  *   docs        → gpt-4o-latest, gemini-2.5-flash, gpt-5, deepseek-v3
  */
 
-import { buildAgentPrompt } from "@/lib/raiden";
-import { MAX_CODE_LENGTH, AGENT_TIMEOUT_MS, RAIDEN_BASE_URL, MAX_URL_LENGTH } from "@/lib/config";
+import { buildAgentPrompt, CallAPI } from "@/lib/llm-fallback";
+import { MAX_CODE_LENGTH } from "@/lib/config";
 
 // ─────────────────────────────────────────────
 // Types
@@ -131,113 +131,21 @@ async function classifyCode(code: string): Promise<{ isDSA: boolean; reason: str
         `or\n` +
         `{"isDSA": false, "reason": "Brief reason explaining what the code actually is"}`;
 
-    // Use a fast model for classification
-    const classifyModels = ["gemini-3-flash", "gemini-2.5-flash", "gpt-4o-latest", "deepseek-v3.1"];
-
-    for (const model of classifyModels) {
-        try {
-            const url = new URL(RAIDEN_BASE_URL);
-            url.searchParams.set("model", model);
-            url.searchParams.set("new_session", "false");
-            url.searchParams.set("text", classifyPrompt);
-
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-            const response = await fetch(url.toString(), {
-                method: "GET",
-                signal: controller.signal,
-                headers: { Accept: "application/json" },
-            });
-            clearTimeout(timeoutId);
-
-            if (!response.ok) continue;
-
-            const data = await response.json();
-            if (!data.success || !data.generated_text) continue;
-
-            // Parse the JSON from the response
-            const jsonMatch = data.generated_text.match(/\{[\s\S]*\}/);
-            if (!jsonMatch) continue;
-
+    try {
+        const responseText = await CallAPI(classifyPrompt);
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
             const parsed = JSON.parse(jsonMatch[0]);
             if (typeof parsed.isDSA === "boolean") {
                 return { isDSA: parsed.isDSA, reason: parsed.reason || "" };
             }
-        } catch {
-            // try next model
         }
+    } catch (e) {
+        console.error("Classification failed", e);
     }
 
     // If classification fails, default to allowing (fail open)
     return { isDSA: true, reason: "Classification unavailable, proceeding with analysis." };
-}
-
-// ─────────────────────────────────────────────
-// Raiden API caller with per-model fallback
-// ─────────────────────────────────────────────
-
-function compressPrompt(text: string, maxLen: number): string {
-    if (text.length <= maxLen) return text;
-    const half = Math.floor(maxLen / 2) - 30;
-    return text.slice(0, half) + "\n\n[...TRUNCATED...]\n\n" + text.slice(-half);
-}
-
-async function callRaidenWithFallback(
-    prompt: string,
-    preferredModels: string[],
-    timeoutMs: number,
-    agentName: string
-): Promise<{ text: string; modelUsed: string }> {
-    let lastError = "";
-
-    for (const model of preferredModels) {
-        try {
-            const url = new URL(RAIDEN_BASE_URL);
-            url.searchParams.set("model", model);
-            url.searchParams.set("new_session", "false");
-
-            // Calculate max prompt length for URL
-            const baseLen = url.toString().length + "&text=".length;
-            const maxPromptLen = MAX_URL_LENGTH - baseLen - 200;
-            const safePrompt = compressPrompt(prompt, maxPromptLen);
-            url.searchParams.set("text", safePrompt);
-
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-            console.log(`[agents] ${agentName} trying model: ${model}`);
-
-            const response = await fetch(url.toString(), {
-                method: "GET",
-                signal: controller.signal,
-                headers: { Accept: "application/json" },
-            });
-            clearTimeout(timeoutId);
-
-            if (!response.ok) {
-                lastError = `HTTP ${response.status}`;
-                console.warn(`[agents] ${agentName} model ${model} failed: HTTP ${response.status}`);
-                continue;
-            }
-
-            const data = await response.json();
-            if (!data.success || !data.generated_text) {
-                lastError = data.message || "Empty response";
-                console.warn(`[agents] ${agentName} model ${model} returned empty/false`);
-                continue;
-            }
-
-            console.log(`[agents] ${agentName} succeeded with model: ${model}`);
-            return { text: data.generated_text, modelUsed: model };
-
-        } catch (err: any) {
-            lastError = err?.message || "Unknown error";
-            console.warn(`[agents] ${agentName} model ${model} threw: ${lastError}`);
-        }
-    }
-
-    throw new Error(`All ${preferredModels.length} models failed for ${agentName}. Last: ${lastError}`);
 }
 
 // ─────────────────────────────────────────────
@@ -249,12 +157,7 @@ async function runSingleAgent(agent: AgentDefinition, code: string): Promise<Age
 
     try {
         const prompt = buildAgentPrompt(agent.role, code, agent.instructions);
-        const { text, modelUsed } = await callRaidenWithFallback(
-            prompt,
-            agent.preferredModels,
-            AGENT_TIMEOUT_MS,
-            agent.name
-        );
+        const text = await CallAPI(prompt);
 
         return {
             id: agent.id,
@@ -263,7 +166,7 @@ async function runSingleAgent(agent: AgentDefinition, code: string): Promise<Age
             status: "success",
             result: text,
             durationMs: Date.now() - startTime,
-            modelUsed,
+            modelUsed: "auto",
         };
     } catch (error: unknown) {
         return {

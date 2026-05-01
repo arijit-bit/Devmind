@@ -13,12 +13,10 @@
  * - Returns ReadableStream with Content-Type: text/plain
  */
 
-// ── New Raiden import ──
-import { raidenAIStream } from "@/lib/raiden";
-
 // ── Old Gemini import (commented out) ──
 // import { geminiAIStream } from "@/lib/gemini";
 import { DEVMIND_SYSTEM_PROMPT, MAX_CHAT_MESSAGES } from "@/lib/config";
+import { CallAPI } from "@/lib/llm-fallback";
 
 /**
  * Message interface matching the frontend contract.
@@ -140,94 +138,11 @@ export async function POST(request: Request): Promise<Response> {
             });
         };
 
-        const callRaiden = async () => {
-            const url = new URL("https://api.raiden.ovh/ai/generate");
-            url.searchParams.set("model", "claude-sonnet-4");
-            url.searchParams.set("text", prompt);
-            const res = await fetch(url.toString());
-            if (!res.ok) throw new Error("Raiden failed");
-            const data = await res.json();
-            if (!data.success) throw new Error("Raiden success=false");
-            return data.generated_text;
-        };
-
-        const callGemini = async () => {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
-            const res = await fetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-            });
-            if (!res.ok) throw new Error("Gemini failed");
-            const data = await res.json();
-            return data.candidates[0].content.parts[0].text;
-        };
-
-        const callGroq = async () => {
-            const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${process.env.GROQ_API_KEY}`
-                },
-                body: JSON.stringify({
-                    model: "llama-3.1-8b-instant",
-                    messages: [{ role: "user", content: prompt }]
-                })
-            });
-            if (!res.ok) throw new Error("Groq failed");
-            const data = await res.json();
-            return data.choices[0].message.content;
-        };
-
-        const callOpenRouter = async () => {
-            const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`
-                },
-                body: JSON.stringify({
-                    model: "openai/gpt-3.5-turbo",
-                    messages: [{ role: "user", content: prompt }]
-                })
-            });
-            if (!res.ok) throw new Error("OpenRouter failed");
-            const data = await res.json();
-            return data.choices[0].message.content;
-        };
-
         let aiResponse = "";
-        let failureLog: string[] = [];
-
-        const tryModel = async (name: string, fn: () => Promise<string>) => {
-            try {
-                aiResponse = await fn();
-                return true;
-            } catch (e: any) {
-                console.error(`${name} failed:`, e.message);
-                failureLog.push(`${name} fails`);
-                return false;
-            }
-        };
-
-        const targetModel = selectedModel || 'auto';
-        let success = false;
-
-        if (targetModel === 'auto') {
-            success = await tryModel('raiden', callRaiden);
-            if (!success) success = await tryModel('gemini', callGemini);
-            if (!success) success = await tryModel('groq', callGroq);
-            if (!success) success = await tryModel('openrouter', callOpenRouter);
-        } else {
-            if (targetModel === 'raiden') success = await tryModel('raiden', callRaiden);
-            else if (targetModel === 'gemini') success = await tryModel('gemini', callGemini);
-            else if (targetModel === 'groq') success = await tryModel('groq', callGroq);
-            else if (targetModel === 'openrouter') success = await tryModel('openrouter', callOpenRouter);
-        }
-
-        if (!success) {
-            aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");
+        try {
+            aiResponse = await CallAPI(prompt, selectedModel);
+        } catch (error: any) {
+            aiResponse = error.message;
         }
 
         return new Response(simulateStream(aiResponse), {

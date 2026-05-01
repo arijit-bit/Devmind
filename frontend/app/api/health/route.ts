@@ -9,7 +9,7 @@
  *   503 → { status: "error", message: string }
  */
 
-import { raidenAI, getAvailableModels } from "@/lib/raiden";
+import { CallAPI } from "@/lib/llm-fallback";
 
 /**
  * GET /api/health — Check Raiden API connectivity.
@@ -21,19 +21,15 @@ export async function GET(): Promise<Response> {
     const startTime = Date.now();
 
     try {
-        // Check model availability
-        const models = await getAvailableModels();
-
-        // Make a quick test call to Raiden
-        await raidenAI("ping", false, 10_000, "chat");
+        // Make a quick test call to the global AI API
+        await CallAPI("ping");
 
         const latencyMs = Date.now() - startTime;
 
         return new Response(
             JSON.stringify({
                 status: "ok",
-                api: "raiden",
-                modelsAvailable: models.length,
+                api: "llm-fallback",
                 latencyMs,
             }),
             { status: 200, headers: { "Content-Type": "application/json" } }
