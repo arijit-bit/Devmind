@@ -500,18 +500,14 @@ export default function AgentsPage() {
                                                 <span className="text-xs font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{record.date}</span>
                                                 <div className="flex gap-1">
                                                     <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadHistoryMd(record)}>
-                                                                <FileDown className="h-4 w-4 text-muted-foreground" />
-                                                            </Button>
+                                                        <TooltipTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadHistoryMd(record)} />}>
+                                                            <FileDown className="h-4 w-4 text-muted-foreground" />
                                                         </TooltipTrigger>
                                                         <TooltipContent>Download MD</TooltipContent>
                                                     </Tooltip>
                                                     <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive" onClick={() => deleteHistory(record.id)}>
-                                                                <Trash2 className="h-4 w-4" />
-                                                            </Button>
+                                                        <TooltipTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive" onClick={() => deleteHistory(record.id)} />}>
+                                                            <Trash2 className="h-4 w-4" />
                                                         </TooltipTrigger>
                                                         <TooltipContent>Delete</TooltipContent>
                                                     </Tooltip>
