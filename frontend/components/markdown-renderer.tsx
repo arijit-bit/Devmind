@@ -36,6 +36,16 @@ function CopyButton({ code }: { code: string }) {
   );
 }
 
+// Helper to extract raw text from AST nodes
+function extractTextFromNode(node: any): string {
+  if (!node) return "";
+  if (node.type === "text") return node.value || "";
+  if (Array.isArray(node.children)) {
+    return node.children.map(extractTextFromNode).join("");
+  }
+  return "";
+}
+
 export function MarkdownRenderer({ content, className = "" }: Props) {
   return (
     <div className={`markdown-body ${className}`}>
@@ -44,19 +54,22 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
         rehypePlugins={[rehypeKatex, rehypeHighlight]}
         components={{
           // ── Code blocks ──────────────────────────
-          pre({ children, ...props }) {
-            // Extract raw text from the code element for copy
-            const codeEl = (children as any)?.props;
-            const raw = codeEl?.children ?? "";
+          pre({ node, children, ...props }: any) {
+            // Extract raw text from the AST node to bypass React element stringification issues
+            const raw = extractTextFromNode(node);
+            
+            // ReactMarkdown passes node in props, we extract it so it's not forwarded to DOM
+            const { node: _node, ...restProps } = props;
+
             return (
               <div className="relative group my-4">
                 <pre
-                  {...props}
+                  {...restProps}
                   className="rounded-xl overflow-x-auto text-[13px] leading-relaxed !bg-[#0d1117] border border-[#30363d] p-4"
                 >
                   {children}
                 </pre>
-                <CopyButton code={typeof raw === "string" ? raw : String(raw)} />
+                <CopyButton code={raw} />
               </div>
             );
           },

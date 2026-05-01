@@ -131,6 +131,7 @@ export default function AgentsPage() {
     const [history, setHistory] = useState<HistoryRecord[]>([]);
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
+    const justAnalyzed = useRef(false);
 
     // Load persisted state on mount
     useEffect(() => {
@@ -167,9 +168,10 @@ export default function AgentsPage() {
             if (totalDuration !== null) {
                 localStorage.setItem("analyzer_duration_state", String(totalDuration));
                 
-                // Add to history
+                // Add to history only if we actually ran an analysis
                 const allFinished = agents.every(a => a.status === 'complete' || a.status === 'failed');
-                if (allFinished) {
+                if (allFinished && justAnalyzed.current) {
+                    justAnalyzed.current = false;
                     setHistory(prev => {
                         const latest = prev[0];
                         if (latest && latest.totalDuration === totalDuration && latest.code === code) return prev;
@@ -221,6 +223,7 @@ export default function AgentsPage() {
         setError(null);
         setDsaError(null);
         setIsAnalyzing(true);
+        justAnalyzed.current = true;
         setProgress(5);
         setTotalDuration(null);
 
@@ -412,6 +415,16 @@ export default function AgentsPage() {
         toast.success("History log exported as markdown");
     };
 
+    /** Remove a history record */
+    const deleteHistory = (id: string) => {
+        setHistory(prev => {
+            const updated = prev.filter(r => r.id !== id);
+            localStorage.setItem("analyzer_history", JSON.stringify(updated));
+            return updated;
+        });
+        toast.success("Removed from history");
+    };
+
     /** Load history record into view */
     const loadHistory = (historyRecord: HistoryRecord) => {
         setCode(historyRecord.code);
@@ -485,12 +498,24 @@ export default function AgentsPage() {
                                         <Card key={record.id} className="p-3 transition-colors hover:bg-muted/30">
                                             <div className="flex items-center justify-between mb-2">
                                                 <span className="text-xs font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{record.date}</span>
-                                                <Tooltip>
-                                                    <TooltipTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadHistoryMd(record)} />}>
-                                                        <FileDown className="h-4 w-4 text-muted-foreground" />
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>Download MD</TooltipContent>
-                                                </Tooltip>
+                                                <div className="flex gap-1">
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadHistoryMd(record)}>
+                                                                <FileDown className="h-4 w-4 text-muted-foreground" />
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>Download MD</TooltipContent>
+                                                    </Tooltip>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-destructive/10 hover:text-destructive" onClick={() => deleteHistory(record.id)}>
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent>Delete</TooltipContent>
+                                                    </Tooltip>
+                                                </div>
                                             </div>
                                             <pre className="p-2.5 bg-muted/50 rounded-md text-[10.5px] overflow-hidden whitespace-pre-wrap line-clamp-3 text-ellipsis mb-3 font-mono border border-border/50">
                                                 {record.codeSnippet}
@@ -652,12 +677,15 @@ export default function AgentsPage() {
                             <div className="mb-4 space-y-2">
                                 <Progress value={progress} className="h-2" />
                                 <div className="flex flex-wrap gap-2">
-                                    {agents.map((agent) => (
+                                    {agents.map((agent) => {
+                                        const IconComp = AGENT_META[agent.id].icon;
+                                        return (
                                         <div key={agent.id} className="flex items-center gap-1.5">
-                                            <span className="text-sm">{agent.emoji}</span>
+                                            <IconComp className={`h-4 w-4 ${AGENT_META[agent.id].color}`} />
                                             {getStatusBadge(agent.status)}
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
@@ -726,7 +754,7 @@ export default function AgentsPage() {
                                             const agent = agents.find((a) => a.id === id);
                                             return (
                                                 <TabsTrigger key={id} value={id} className="gap-1.5 text-xs sm:text-sm">
-                                                    <span>{meta.emoji}</span>
+                                                    <meta.icon className={`h-4 w-4 ${meta.color}`} />
                                                     <span className="hidden sm:inline">{meta.name.split(" ")[0]}</span>
                                                     {agent?.status === "complete" && <CheckCircle2 className="h-3 w-3 text-green-500" />}
                                                     {agent?.status === "failed" && <XCircle className="h-3 w-3 text-destructive" />}
@@ -749,7 +777,7 @@ export default function AgentsPage() {
                                                                 <IconComp className={`h-5 w-5 ${meta.color}`} />
                                                             </div>
                                                             <div>
-                                                                <CardTitle className="text-lg">{meta.emoji} {meta.name}</CardTitle>
+                                                                <CardTitle className="text-lg">{meta.name}</CardTitle>
                                                                 {agent?.durationMs ? (
                                                                     <CardDescription className="flex items-center gap-2 flex-wrap">
                                                                         <span className="flex items-center gap-1">
@@ -874,11 +902,17 @@ export default function AgentsPage() {
                         {/* Loading cards during analysis */}
                         {isAnalyzing && (
                             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                                {agents.map((agent) => (
+                                {agents.map((agent) => {
+                                    const meta = AGENT_META[agent.id];
+                                    const IconComp = meta.icon;
+                                    return (
                                     <Card key={agent.id} className="animate-agent-card" style={{ animationDelay: `${["complexity", "security", "refactor", "docs"].indexOf(agent.id) * 100}ms` }}>
                                         <CardHeader className="pb-3">
                                             <div className="flex items-center justify-between">
-                                                <CardTitle className="text-sm">{agent.emoji} {agent.name}</CardTitle>
+                                                <CardTitle className="text-sm flex items-center gap-2">
+                                                    <IconComp className={`h-4 w-4 ${meta.color}`} />
+                                                    {agent.name}
+                                                </CardTitle>
                                                 {getStatusBadge(agent.status)}
                                             </div>
                                         </CardHeader>
@@ -894,7 +928,8 @@ export default function AgentsPage() {
                                             )}
                                         </CardContent>
                                     </Card>
-                                ))}
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
