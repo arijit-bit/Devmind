@@ -1,25 +1,3 @@
-export const callRaiden = async (prompt: string) => {
-    const url = new URL("https://api.raiden.ovh/ai/generate");
-    url.searchParams.set("model", "claude-sonnet-4");
-    url.searchParams.set("text", prompt);
-    const res = await fetch(url.toString());
-    if (!res.ok) throw new Error("Raiden failed");
-    const data = await res.json();
-    if (!data.success) throw new Error("Raiden success=false");
-    return data.generated_text;
-};
-
-export const callGemini = async (prompt: string) => {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
-    const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-    });
-    if (!res.ok) throw new Error("Gemini failed");
-    const data = await res.json();
-    return data.candidates[0].content.parts[0].text;
-};
 
 export const callGroq = async (prompt: string) => {
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
@@ -53,6 +31,29 @@ export const callOpenRouter = async (prompt: string) => {
     if (!res.ok) throw new Error("OpenRouter failed");
     const data = await res.json();
     return data.choices[0].message.content;
+};
+
+export const callGemini = async (prompt: string) => {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
+    const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    if (!res.ok) throw new Error("Gemini failed");
+    const data = await res.json();
+    return data.candidates[0].content.parts[0].text;
+};
+
+export const callRaiden = async (prompt: string) => {
+    const url = new URL("https://api.raiden.ovh/ai/generate");
+    url.searchParams.set("model", "claude-sonnet-4");
+    url.searchParams.set("text", prompt);
+    const res = await fetch(url.toString());
+    if (!res.ok) throw new Error("Raiden failed");
+    const data = await res.json();
+    if (!data.success) throw new Error("Raiden success=false");
+    return data.generated_text;
 };
 
 // State variable to remember which API to call next
