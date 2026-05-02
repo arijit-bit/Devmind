@@ -23,6 +23,11 @@ export const fetchWithAuth = async (endpoint: string, options: RequestInit = {})
   });
 
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== 'undefined') {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
+    }
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.error || `Error: ${response.status}`);
   }

@@ -49,6 +49,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
   const [editVal, setEditVal] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
   const { projectMode } = useAgent();
@@ -64,8 +65,12 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const token = localStorage.getItem("token");
     const storedUser = localStorage.getItem("user");
-    if (!token || !storedUser) { router.push("/login"); return; }
+    if (!token || token === "undefined" || token === "null" || !storedUser || storedUser === "undefined" || storedUser === "null") {
+      router.push("/login");
+      return;
+    }
     setUser(JSON.parse(storedUser));
+    setIsCheckingAuth(false);
 
     const ids = getProjectIds();
     setProjectIds(ids);
@@ -130,6 +135,14 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("user");
     router.push("/login");
   };
+
+  if (isCheckingAuth) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-background font-mono text-foreground">

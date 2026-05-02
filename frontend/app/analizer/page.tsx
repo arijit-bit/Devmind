@@ -18,6 +18,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
     Brain,
@@ -120,6 +121,9 @@ export interface HistoryRecord {
 const MAX_CODE_LENGTH = 4000;
 
 export default function AgentsPage() {
+    const router = useRouter();
+    const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+
     // ─── State ────────────────────────────────────────────────────
     const [code, setCode] = useState("");
     const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -132,6 +136,17 @@ export default function AgentsPage() {
     const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const justAnalyzed = useRef(false);
+
+    // Auth check
+    useEffect(() => {
+        const token = localStorage.getItem("token");
+        const storedUser = localStorage.getItem("user");
+        if (!token || token === "undefined" || token === "null" || !storedUser || storedUser === "undefined" || storedUser === "null") {
+            router.push("/login");
+            return;
+        }
+        setIsCheckingAuth(false);
+    }, [router]);
 
     // Load persisted state on mount
     useEffect(() => {
@@ -458,6 +473,14 @@ export default function AgentsPage() {
 
         return findings;
     };
+
+    if (isCheckingAuth) {
+        return (
+            <div className="flex h-screen items-center justify-center bg-background">
+                <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+            </div>
+        );
+    }
 
     return (
         <div className="h-screen overflow-hidden bg-background flex flex-col">

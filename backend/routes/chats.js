@@ -161,6 +161,24 @@ router.post('/:id/messages', async (req, res) => {
       return data.choices[0].message.content;
     };
 
+    const callHuggingFace = async (prompt) => {
+      const response = await fetch("https://api-inference.huggingface.co/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${process.env.HUGGINGFACE_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: "meta-llama/Meta-Llama-3-8B-Instruct",
+          messages: [{ role: "user", content: prompt }],
+          max_tokens: 2048
+        })
+      });
+      if (!response.ok) throw new Error("HuggingFace API returned " + response.status);
+      const data = await response.json();
+      return data.choices[0].message.content;
+    };
+
     // ── AI Fallback Integration ──
     let aiResponse = "";
     let usedModel = "";
@@ -186,6 +204,7 @@ router.post('/:id/messages', async (req, res) => {
         if (!success) success = await tryModel('gemini', callGemini);
         if (!success) success = await tryModel('groq', callGroq);
         if (!success) success = await tryModel('openrouter', callOpenRouter);
+        if (!success) success = await tryModel('huggingface', callHuggingFace);
 
         if (!success) {
             aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");
@@ -198,6 +217,7 @@ router.post('/:id/messages', async (req, res) => {
         else if (targetModel === 'gemini') success = await tryModel('gemini', callGemini);
         else if (targetModel === 'groq') success = await tryModel('groq', callGroq);
         else if (targetModel === 'openrouter') success = await tryModel('openrouter', callOpenRouter);
+        else if (targetModel === 'huggingface') success = await tryModel('huggingface', callHuggingFace);
 
         if (!success) {
             aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");

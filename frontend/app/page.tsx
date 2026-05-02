@@ -8,7 +8,7 @@ export default function RootPage() {
 
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (token) {
+    if (token && token !== "undefined" && token !== "null") {
       router.push("/chat");
     } else {
       router.push("/login");

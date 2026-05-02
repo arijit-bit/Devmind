@@ -22,14 +22,19 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const [editVal, setEditVal] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
 
   const currentChatIdFromUrl = pathname?.match(/\/chat\/(\d+)/)?.[1];
 
   useEffect(() => {
     const token = localStorage.getItem("token");
     const storedUser = localStorage.getItem("user");
-    if (!token || !storedUser) { router.push("/login"); return; }
+    if (!token || token === "undefined" || token === "null" || !storedUser || storedUser === "undefined" || storedUser === "null") {
+      router.push("/login");
+      return;
+    }
     setUser(JSON.parse(storedUser));
+    setIsCheckingAuth(false);
 
     // Load project IDs from localStorage to filter them out
     try {
@@ -121,6 +126,14 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   };
 
   const cancelEdit = () => setEditingId(null);
+
+  if (isCheckingAuth) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground font-sans">
