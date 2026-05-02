@@ -27,7 +27,8 @@ export default function ChatSessionPage() {
     { id: "raiden", name: "Raiden API" },
     { id: "gemini", name: "Gemini" },
     { id: "groq", name: "Groq" },
-    { id: "openrouter", name: "OpenRouter" }
+    { id: "openrouter", name: "OpenRouter" },
+    { id: "huggingface", name: "Hugging Face" }
   ];
 
   useEffect(() => {

@@ -83,11 +83,12 @@ let currentApiIndex = 0;
 
 export async function CallAPI(input: string, targetModel: string = 'auto'): Promise<string> {
     const apis = [
-        { name: "raiden", fn: callRaiden },
-        { name: "gemini", fn: callGemini },
+ 
         { name: "groq", fn: callGroq },
         { name: "openrouter", fn: callOpenRouter },
-        { name: "huggingface", fn: callHuggingFace }
+        { name: "huggingface", fn: callHuggingFace },
+        { name: "raiden", fn: callRaiden },
+        { name: "gemini", fn: callGemini }
     ];
 
     let attempts = 0;
