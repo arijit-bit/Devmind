@@ -32,7 +32,26 @@ export const callOpenRouter = async (prompt: string) => {
     const data = await res.json();
     return data.choices[0].message.content;
 };
-//jzjsbcjzbjc
+
+// State variable to remember which API to call next
+export const callHuggingFace = async (prompt: string) => {
+    const res = await fetch("https://api-inference.huggingface.co/v1/chat/completions", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${process.env.HUGGINGFACE_API_KEY}`
+        },
+        body: JSON.stringify({
+            model: "meta-llama/Meta-Llama-3-8B-Instruct",
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: 2048
+        })
+    });
+    if (!res.ok) throw new Error("HuggingFace failed");
+    const data = await res.json();
+    return data.choices[0].message.content;
+};
+ 
 
 export const callGemini = async (prompt: string) => {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`;
@@ -57,6 +76,8 @@ export const callRaiden = async (prompt: string) => {
     return data.generated_text;
 };
 
+
+
 // State variable to remember which API to call next
 let currentApiIndex = 0;
 
@@ -65,7 +86,8 @@ export async function CallAPI(input: string, targetModel: string = 'auto'): Prom
         { name: "raiden", fn: callRaiden },
         { name: "gemini", fn: callGemini },
         { name: "groq", fn: callGroq },
-        { name: "openrouter", fn: callOpenRouter }
+        { name: "openrouter", fn: callOpenRouter },
+        { name: "huggingface", fn: callHuggingFace }
     ];
 
     let attempts = 0;
