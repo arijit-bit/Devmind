@@ -29,13 +29,14 @@ router.get('/', async (req, res) => {
 // Create a new chat
 router.post('/', async (req, res) => {
   try {
-    const { title } = req.body;
+    const { title, is_project } = req.body;
     const chat = new Chat({
       user_id: req.user.id,
-      title: title || 'New Chat'
+      title: title || 'New Chat',
+      is_project: !!is_project
     });
     await chat.save();
-    res.status(201).json({ id: chat._id, title: chat.title });
+    res.status(201).json({ id: chat._id, title: chat.title, is_project: chat.is_project });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error creating chat' });

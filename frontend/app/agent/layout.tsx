@@ -20,29 +20,28 @@ export default function AgentLayout({ children }: { children: React.ReactNode })
   );
 }
 
-// Project Chat IDs persisted in localStorage
+// Project Chat IDs — localStorage cache (used as fast fallback/seed; source of truth is backend is_project flag)
 const PROJECT_IDS_KEY = "devmind_project_chat_ids";
 
-function getProjectIds(): Set<number> {
+function getLocalProjectIds(): Set<number> {
   try {
     const stored = localStorage.getItem(PROJECT_IDS_KEY);
     return stored ? new Set(JSON.parse(stored) as number[]) : new Set();
   } catch { return new Set(); }
 }
-function addProjectId(id: number) {
-  const ids = getProjectIds();
+function addLocalProjectId(id: number) {
+  const ids = getLocalProjectIds();
   ids.add(id);
   localStorage.setItem(PROJECT_IDS_KEY, JSON.stringify([...ids]));
 }
-function removeProjectId(id: number) {
-  const ids = getProjectIds();
+function removeLocalProjectId(id: number) {
+  const ids = getLocalProjectIds();
   ids.delete(id);
   localStorage.setItem(PROJECT_IDS_KEY, JSON.stringify([...ids]));
 }
 
 function AgentLayoutInner({ children }: { children: React.ReactNode }) {
   const [allChats, setAllChats] = useState<any[]>([]);
-  const [projectIds, setProjectIds] = useState<Set<number>>(new Set());
   const [user, setUser] = useState<any>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -58,7 +57,21 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
 
   const loadChats = useCallback(() => {
     fetchWithAuth("/chats")
-      .then((data) => setAllChats(data))
+      .then((data) => {
+        // Merge backend is_project flag with localStorage cache
+        // A chat is a project if: backend says is_project=true OR it's in localStorage cache
+        const localIds = getLocalProjectIds();
+        const merged = data.map((c: any) => ({
+          ...c,
+          is_project: c.is_project || localIds.has(Number(c.id))
+        }));
+        setAllChats(merged);
+
+        // Backfill localStorage cache from backend (cross-device sync)
+        merged.forEach((c: any) => {
+          if (c.is_project) addLocalProjectId(Number(c.id));
+        });
+      })
       .catch(() => {});
   }, []);
 
@@ -71,12 +84,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
     }
     setUser(JSON.parse(storedUser));
     setIsCheckingAuth(false);
-
-    const ids = getProjectIds();
-    setProjectIds(ids);
-
     loadChats();
-
     if (window.innerWidth < 768) setSidebarOpen(false);
   }, [router, loadChats]);
 
@@ -85,8 +93,8 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("devmind-chats-refresh", loadChats);
   }, [loadChats]);
 
-  // Only show project chats
-  const projectChats = allChats.filter((c) => projectIds.has(c.id));
+  // Only show project chats — from backend flag OR localStorage cache
+  const projectChats = allChats.filter((c) => c.is_project);
 
   const createNewProject = () => {
     router.push("/agent");
@@ -97,8 +105,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
     e.stopPropagation();
     try {
       await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" });
-      removeProjectId(chatId);
-      setProjectIds(getProjectIds());
+      removeLocalProjectId(chatId);
       setAllChats((prev) => prev.filter((c) => c.id !== chatId));
       if (String(chatId) === currentChatIdFromUrl) router.push("/agent");
     } catch {}
@@ -291,9 +298,14 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
         <div className="flex flex-col lg:flex-row flex-1 overflow-hidden relative">
           {/* Project Init Modal — shown when no project is loaded */}
           <ProjectInitModal onProjectCreated={(chatId: number) => {
-            addProjectId(chatId);
-            setProjectIds(getProjectIds());
-            fetchWithAuth("/chats").then(setAllChats).catch(() => {});
+            addLocalProjectId(chatId);
+            fetchWithAuth("/chats").then((data) => {
+              const localIds = getLocalProjectIds();
+              setAllChats(data.map((c: any) => ({
+                ...c,
+                is_project: c.is_project || localIds.has(Number(c.id))
+              })));
+            }).catch(() => {});
             router.push(`/agent/chat/${chatId}`);
           }} />
 

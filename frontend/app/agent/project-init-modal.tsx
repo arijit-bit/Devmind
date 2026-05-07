@@ -43,7 +43,7 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
     try {
       const data = await fetchWithAuth("/chats", {
         method: "POST",
-        body: JSON.stringify({ title: name }),
+        body: JSON.stringify({ title: name, is_project: true }),
       });
       chatId = data.id;
     } catch {}
@@ -92,7 +92,7 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
       try {
         const data = await fetchWithAuth("/chats", {
           method: "POST",
-          body: JSON.stringify({ title: dirHandle.name }),
+          body: JSON.stringify({ title: dirHandle.name, is_project: true }),
         });
         chatId = data.id;
       } catch {}

@@ -74,6 +74,9 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
 
   // Load state when chat ID changes
   useEffect(() => {
+    // Mark as not initialized so auto-save doesn't fire during load
+    initializedRef.current = false;
+
     if (!currentChatId) {
       setProjectMode(null);
       setVfs({});
@@ -133,8 +136,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
       console.error("[CONTEXT] ❌ Failed to restore project state:", err);
     }
 
-    // Give react time to apply before triggering auto-saves
-    setTimeout(() => { initializedRef.current = true; }, 0);
+    // Allow auto-save after this render cycle completes (after React batches state updates)
+    setTimeout(() => { initializedRef.current = true; }, 50);
 
     return () => { initializedRef.current = false; };
   }, [currentChatId]);
