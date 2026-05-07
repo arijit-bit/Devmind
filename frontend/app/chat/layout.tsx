@@ -92,6 +92,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const deleteChat = async (chatId: number, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!window.confirm("are you sure that you want to delete this chat")) return;
     try {
       await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" });
       setChats((prev) => prev.filter((c) => c.id !== chatId));
@@ -220,7 +221,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
                     {/* Delete button */}
                     <button
                       onClick={(e) => deleteChat(chat.id, e)}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/20 hover:text-destructive text-muted-foreground"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/20 hover:text-destructive text-muted-foreground hover:cursor-pointer"
                       title="Delete"
                     >
                       <Trash2 size={11} />
