@@ -3,6 +3,7 @@ const router = express.Router();
 const Chat = require('../models/Chat');
 const Message = require('../models/Message');
 const authMiddleware = require('../middleware/authMiddleware');
+const { generateLLMResponse } = require('../utils/llm-api');
 
 router.use(authMiddleware);
 
@@ -102,128 +103,17 @@ router.post('/:id/messages', async (req, res) => {
       finalPrompt = `${previousUserRequests.join('\n')}\nthese were previous user request, if current user request is relevent from it use this as context,\ncurrent user request : ${content}`;
     }
 
-    // ── Isolated API Calling Functions ──
-    const callRaiden = async (prompt) => {
-      const url = new URL("https://api.raiden.ovh/ai/generate");
-      url.searchParams.set("model", "claude-sonnet-4");
-      url.searchParams.set("text", prompt);
-      const response = await fetch(url.toString(), {
-          method: "GET",
-          headers: { Accept: "application/json" }
-      });
-      if (!response.ok) throw new Error("Raiden API returned " + response.status);
-      const data = await response.json();
-      if (!data.success) throw new Error("Raiden API success=false");
-      return data.generated_text;
-    };
-
-    const callGemini = async (prompt) => {
-      const { GoogleGenAI } = require("@google/genai");
-      const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-      const geminiResult = await ai.models.generateContent({
-        model: "gemini-2.5-flash-lite",
-        contents: prompt,
-      });
-      if (!geminiResult.text) throw new Error("Empty Gemini response");
-      return geminiResult.text;
-    };
-
-    const callGroq = async (prompt) => {
-      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${process.env.GROQ_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
-          messages: [{ role: "user", content: prompt }]
-        })
-      });
-      if (!response.ok) throw new Error("Groq API returned " + response.status);
-      const data = await response.json();
-      return data.choices[0].message.content;
-    };
-
-    const callOpenRouter = async (prompt) => {
-      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: "openai/gpt-3.5-turbo",
-          messages: [{ role: "user", content: prompt }]
-        })
-      });
-      if (!response.ok) throw new Error("OpenRouter API returned " + response.status);
-      const data = await response.json();
-      return data.choices[0].message.content;
-    };
-
-    const callHuggingFace = async (prompt) => {
-      const response = await fetch("https://api-inference.huggingface.co/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${process.env.HUGGINGFACE_API_KEY}`
-        },
-        body: JSON.stringify({
-          model: "meta-llama/Meta-Llama-3-8B-Instruct",
-          messages: [{ role: "user", content: prompt }],
-          max_tokens: 2048
-        })
-      });
-      if (!response.ok) throw new Error("HuggingFace API returned " + response.status);
-      const data = await response.json();
-      return data.choices[0].message.content;
-    };
-
-    // ── AI Fallback Integration ──
+    // ── AI Integration via Unified Service ──
     let aiResponse = "";
     let usedModel = "";
-    let failureLog = [];
-    
-    const tryModel = async (name, fn) => {
-        try {
-            aiResponse = await fn(finalPrompt);
-            usedModel = name;
-            return true;
-        } catch (e) {
-            console.error(`${name} failed:`, e.message);
-            failureLog.push(`${name} fails`);
-            return false;
-        }
-    };
 
-    const targetModel = selectedModel || 'auto';
-
-    if (targetModel === 'auto') {
-        // Fallback chain
-        let success = await tryModel('raiden', callRaiden);
-        if (!success) success = await tryModel('gemini', callGemini);
-        if (!success) success = await tryModel('groq', callGroq);
-        if (!success) success = await tryModel('openrouter', callOpenRouter);
-        if (!success) success = await tryModel('huggingface', callHuggingFace);
-
-        if (!success) {
-            aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");
-            usedModel = "none";
-        }
-    } else {
-        // Explicit model
-        let success = false;
-        if (targetModel === 'raiden') success = await tryModel('raiden', callRaiden);
-        else if (targetModel === 'gemini') success = await tryModel('gemini', callGemini);
-        else if (targetModel === 'groq') success = await tryModel('groq', callGroq);
-        else if (targetModel === 'openrouter') success = await tryModel('openrouter', callOpenRouter);
-        else if (targetModel === 'huggingface') success = await tryModel('huggingface', callHuggingFace);
-
-        if (!success) {
-            aiResponse = "Unable to process request \npls try after some times\n\nList of failures:\n" + failureLog.join("\n");
-            usedModel = "none";
-        }
+    try {
+        const result = await generateLLMResponse(finalPrompt, selectedModel);
+        aiResponse = result.text;
+        usedModel = result.usedModel;
+    } catch (e) {
+        aiResponse = e.message; // Contains the failure log from the utility
+        usedModel = "none";
     }
     
     const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiResponse, usedModel: usedModel });

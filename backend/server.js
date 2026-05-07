@@ -31,9 +31,11 @@ app.use(express.json());
 // Routes
 const authRoutes = require('./routes/auth');
 const chatsRoutes = require('./routes/chats');
+const llmRoutes = require('./routes/llm');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/chats', chatsRoutes);
+app.use('/api/llm', llmRoutes);
 
 app.get('/', (req, res) => {
   res.send('DevMind API is running');
