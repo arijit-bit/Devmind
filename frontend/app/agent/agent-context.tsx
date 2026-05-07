@@ -102,25 +102,14 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
         setAgentLog(parsed.agentLog || []);
         console.log(`[CONTEXT] ✅ Project state restored: "${parsed.projectName}" (${Object.keys(parsed.vfs || {}).length} files)`);
 
-        // Attempt to load existing context from cache
+        // Load cached context if it exists; otherwise leave null — agent will generate on first request
         const cachedContext = loadProjectContext(currentChatId);
         if (cachedContext) {
           setProjectContext(cachedContext);
+          console.log(`[CONTEXT] ✅ Cached context loaded for "${parsed.projectName}"`);
         } else {
-          // No cached context — schedule background generation if VFS has files
-          if (parsed.vfs && Object.keys(parsed.vfs).length > 0) {
-            console.log(`[CONTEXT] ⏳ No cached context found — scheduling background generation...`);
-            setTimeout(async () => {
-              try {
-                const ctx = await generateProjectContext(parsed.vfs, parsed.projectName || "Untitled Project");
-                saveProjectContext(currentChatId, ctx);
-                setProjectContext(ctx);
-                console.log(`[CONTEXT] 🎉 Background context generation complete!`);
-              } catch (err) {
-                console.error("[CONTEXT] ❌ Background context generation failed:", err);
-              }
-            }, 1000); // slight delay to avoid blocking initial render
-          }
+          setProjectContext(null);
+          console.log(`[CONTEXT] ℹ️ No cached context — will generate on first agent request`);
         }
       } else {
         // Reset if no saved state but keep 'scratch' mode so workspace renders
