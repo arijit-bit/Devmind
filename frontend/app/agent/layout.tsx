@@ -11,6 +11,16 @@ import { AgentProvider, useAgent } from "./agent-context";
 import { AgentWorkspacePanel } from "./workspace-panel";
 import { ProjectInitModal } from "./project-init-modal";
 import { SettingsModal } from "@/components/settings-modal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function AgentLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -49,6 +59,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
   const editInputRef = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [projectToDelete, setProjectToDelete] = useState<number | null>(null);
   const router = useRouter();
   const pathname = usePathname();
   const { projectMode } = useAgent();
@@ -100,10 +111,16 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
     router.push("/agent");
   };
 
-  const deleteProject = async (chatId: number, e: React.MouseEvent) => {
+  const promptDeleteProject = (chatId: number, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!window.confirm("are you sure that you want to delete this chat")) return;
+    setProjectToDelete(chatId);
+  };
+
+  const executeDeleteProject = async () => {
+    if (projectToDelete === null) return;
+    const chatId = projectToDelete;
+    setProjectToDelete(null);
     try {
       await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" });
       removeLocalProjectId(chatId);
@@ -246,7 +263,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
                     </button>
                     {/* Delete button */}
                     <button
-                      onClick={(e) => deleteProject(chat.id, e)}
+                      onClick={(e) => promptDeleteProject(chat.id, e)}
                       className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/20 hover:text-destructive text-muted-foreground hover:cursor-pointer"
                       title="Delete"
                     >
@@ -319,6 +336,24 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </div>
+
+      {/* Confirmation Dialog */}
+      <AlertDialog open={projectToDelete !== null} onOpenChange={(open) => !open && setProjectToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Project</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure that you want to delete this project?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={executeDeleteProject} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

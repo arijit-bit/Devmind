@@ -8,6 +8,16 @@ import { Button } from "@/components/ui/button";
 import { MessageSquare, Plus, LogOut, Menu, PanelLeftClose, Trash2, Hammer, Pencil, Check, X, Bot } from "lucide-react";
 import { toast } from "sonner";
 import { SettingsModal } from "@/components/settings-modal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   const [chats, setChats] = useState<any[]>([]);
@@ -23,6 +33,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const editInputRef = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [chatToDelete, setChatToDelete] = useState<number | null>(null);
 
   const currentChatIdFromUrl = pathname?.match(/\/chat\/(\d+)/)?.[1];
 
@@ -89,10 +100,16 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
     }
   };
 
-  const deleteChat = async (chatId: number, e: React.MouseEvent) => {
+  const promptDeleteChat = (chatId: number, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!window.confirm("are you sure that you want to delete this chat")) return;
+    setChatToDelete(chatId);
+  };
+
+  const executeDeleteChat = async () => {
+    if (chatToDelete === null) return;
+    const chatId = chatToDelete;
+    setChatToDelete(null);
     try {
       await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" });
       setChats((prev) => prev.filter((c) => c.id !== chatId));
@@ -220,7 +237,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
                     </button>
                     {/* Delete button */}
                     <button
-                      onClick={(e) => deleteChat(chat.id, e)}
+                      onClick={(e) => promptDeleteChat(chat.id, e)}
                       className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/20 hover:text-destructive text-muted-foreground hover:cursor-pointer"
                       title="Delete"
                     >
@@ -279,6 +296,24 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
           {children}
         </div>
       </main>
+
+      {/* Confirmation Dialog */}
+      <AlertDialog open={chatToDelete !== null} onOpenChange={(open) => !open && setChatToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Chat</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure that you want to delete this chat?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={executeDeleteChat} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
