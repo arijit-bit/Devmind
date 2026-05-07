@@ -100,7 +100,7 @@ router.post('/:id/messages', async (req, res) => {
 
     let finalPrompt = content;
     if (previousUserRequests.length > 0) {
-      finalPrompt = `${previousUserRequests.join('\n')}\nthese were previous user request, if current user request is relevent from it use this as context,\ncurrent user request : ${content}`;
+      finalPrompt = `${previousUserRequests.join('\n')}\nthese were previous user request, if current user request is relevent from it use this as context otherwise ignore it, it is not mendetory that every time you have to use this context, only use when it is required\ncurrent user request : ${content}`;
     }
 
     // ── AI Integration via Unified Service ──
