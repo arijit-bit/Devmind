@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { MessageSquare, Plus, LogOut, Menu, PanelLeftClose, Trash2, Hammer, Pencil, Check, X, Bot } from "lucide-react";
+import { MessageSquare, Plus, LogOut, Menu, PanelLeftClose, Trash2, Hammer, Pencil, Check, X, Bot, MoreVertical } from "lucide-react";
 import { toast } from "sonner";
 import { SettingsModal } from "@/components/settings-modal";
 import {
@@ -34,6 +34,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const [creating, setCreating] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [chatToDelete, setChatToDelete] = useState<number | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
 
   const currentChatIdFromUrl = pathname?.match(/\/chat\/(\d+)/)?.[1];
 
@@ -189,10 +190,10 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 space-y-1">
-          {regularChats.map((chat) => {
+           {regularChats.map((chat) => {
             const isActive = String(chat.id) === currentChatIdFromUrl;
             const isEditing = editingId === chat.id;
+            const isMenuOpen = openMenuId === chat.id;
             return (
               <div key={chat.id} className="group relative">
                 {isEditing ? (
@@ -219,30 +220,72 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
                 ) : (
                   // ── Normal read mode ──────────────────────────
                   <>
-                    <Link href={`/chat/${chat.id}`}>
-                      <div className={`flex items-center gap-2 p-2 pr-16 rounded-md cursor-pointer transition-colors text-sm ${
+                    {/* Chat link — closes sidebar on mobile when tapped */}
+                    <Link
+                      href={`/chat/${chat.id}`}
+                      onClick={() => {
+                        if (window.innerWidth < 768) setSidebarOpen(false);
+                      }}
+                    >
+                      <div className={`flex items-center gap-2 p-2 pr-10 rounded-md cursor-pointer transition-colors text-sm ${
                         isActive ? "bg-primary/10 text-primary border border-primary/20" : "hover:bg-accent/50 text-foreground/80"
                       }`}>
                         <MessageSquare size={13} className="text-muted-foreground shrink-0" />
                         <span className="truncate">{chat.title}</span>
                       </div>
                     </Link>
-                    {/* Edit button */}
-                    <button
-                      onClick={(e) => startEdit(chat, e)}
-                      className="absolute right-7 top-1/2 -translate-y-1/2 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-muted text-muted-foreground hover:text-foreground"
-                      title="Rename"
-                    >
-                      <Pencil size={11} />
-                    </button>
-                    {/* Delete button */}
-                    <button
-                      onClick={(e) => promptDeleteChat(chat.id, e)}
-                      className="absolute right-1 top-1/2 -translate-y-1/2 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive/20 hover:text-destructive text-muted-foreground hover:cursor-pointer"
-                      title="Delete"
-                    >
-                      <Trash2 size={11} />
-                    </button>
+
+                    {/* 3-dot menu button — always visible on touch, hover on desktop */}
+                    <div className="absolute right-1 top-1/2 -translate-y-1/2">
+                      <button
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setOpenMenuId(isMenuOpen ? null : chat.id);
+                        }}
+                        className={`p-1.5 rounded-md transition-all text-muted-foreground hover:text-foreground hover:bg-muted
+                          md:opacity-0 md:group-hover:opacity-100
+                          ${isMenuOpen ? "opacity-100 bg-muted text-foreground" : "opacity-100 md:opacity-0"}`}
+                        title="Options"
+                      >
+                        <MoreVertical size={13} />
+                      </button>
+
+                      {/* Dropdown menu */}
+                      {isMenuOpen && (
+                        <>
+                          {/* Backdrop to close on outside click */}
+                          <div
+                            className="fixed inset-0 z-40"
+                            onClick={() => setOpenMenuId(null)}
+                          />
+                          <div className="absolute right-0 top-full mt-1 z-50 w-32 rounded-lg border border-border bg-card shadow-lg py-1 overflow-hidden">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuId(null);
+                                startEdit(chat, e);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-foreground hover:bg-muted transition-colors"
+                            >
+                              <Pencil size={11} className="text-muted-foreground" />
+                              Rename
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenMenuId(null);
+                                promptDeleteChat(chat.id, e);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-xs text-destructive hover:bg-destructive/10 transition-colors"
+                            >
+                              <Trash2 size={11} />
+                              Delete
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </>
                 )}
               </div>
