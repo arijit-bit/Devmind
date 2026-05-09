@@ -190,7 +190,7 @@ export default function ChatSessionPage() {
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             placeholder={`Ask a question... (Model: ${models.find(m => m.id === selectedModel)?.name})`}
-            className={`flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-3 sm:py-4 h-auto text-sm ${!isEmpty && "pl-[12px] sm:pl-[15px]"}`}
+            className={`flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-3 sm:py-4 h-auto text-base sm:text-sm ${!isEmpty && "pl-[12px] sm:pl-[15px]"}`}
             autoFocus
           />
           <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-primary text-primary-foreground cursor-pointer shrink-0">

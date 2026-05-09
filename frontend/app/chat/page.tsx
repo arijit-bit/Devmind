@@ -66,7 +66,7 @@ export default function ChatIndexPage() {
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             placeholder="Build me a modern dashboard..."
-            className="flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none px-5 py-4 h-auto text-foreground resize-none text-sm"
+            className="flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none px-5 py-4 h-auto text-foreground resize-none text-base sm:text-sm"
             autoFocus
           />
           <Button
