@@ -190,7 +190,8 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
           </Button>
         </div>
 
-           {regularChats.map((chat) => {
+        <div className="flex-1 overflow-y-auto px-3 space-y-1">
+          {regularChats.map((chat) => {
             const isActive = String(chat.id) === currentChatIdFromUrl;
             const isEditing = editingId === chat.id;
             const isMenuOpen = openMenuId === chat.id;
