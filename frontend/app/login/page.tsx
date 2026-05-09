@@ -63,7 +63,7 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent pointer-events-none"></div>
           
           <div className="relative z-10 space-y-6 lg:space-y-8 mb-8 lg:mb-0">
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 py-1 lg:px-4 lg:py-1.5 text-[10px] lg:text-xs font-semibold tracking-[0.2em] text-white/90 uppercase shadow-sm backdrop-blur-md transition-all hover:bg-white/10">
+            <div className="hidden sm:inline-flex w-fit items-center gap-2 rounded-full border border-white/20 bg-white/5 px-3 py-1 lg:px-4 lg:py-1.5 text-[10px] lg:text-xs font-semibold tracking-[0.2em] text-white/90 uppercase shadow-sm backdrop-blur-md transition-all hover:bg-white/10">
               <span className="h-1.5 w-1.5 lg:h-2 lg:w-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_10px_rgba(34,211,238,0.8)]"></span>
               DevMind Workspace
             </div>
