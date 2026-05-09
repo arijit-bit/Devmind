@@ -147,7 +147,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="flex h-[100dvh] w-screen overflow-hidden bg-[#05071a] font-sans">
+    <main className="flex h-[100dvh] w-screen overflow-hidden bg-[#05071a] font-sans antialiased">
       {/* ── LEFT: Neural Network Panel ── */}
       <div className="relative hidden flex-col justify-between overflow-hidden lg:flex lg:w-[52%] xl:w-[58%]">
         {/* Deep navy gradient base */}
@@ -254,14 +254,14 @@ export default function LoginPage() {
       </div>
 
       {/* ── RIGHT: Login Form ── */}
-      <div className="relative flex flex-1 flex-col items-center justify-center bg-white px-6 py-10 sm:px-10 lg:px-14 xl:px-20">
+      <div className="relative flex flex-1 flex-col items-center bg-white overflow-y-auto px-5 py-8 sm:px-8 sm:py-10 lg:px-14 xl:px-20 justify-start lg:justify-center">
         {/* Subtle top-left blob for depth */}
         <div className="pointer-events-none absolute left-0 top-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-100/60 blur-[80px]" />
         <div className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 translate-x-1/3 translate-y-1/3 rounded-full bg-blue-100/50 blur-[80px]" />
 
-        <div className="relative w-full max-w-[400px]">
+        <div className="relative w-full max-w-[400px] my-auto">
           {/* Mobile logo */}
-          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+          <div className="mb-5 flex items-center gap-2.5 lg:hidden">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-600 shadow-lg shadow-violet-500/30">
               <svg className="h-4 w-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -271,14 +271,14 @@ export default function LoginPage() {
           </div>
 
           {/* Header */}
-          <div className="mb-8 space-y-1.5">
-            <h2 className="text-[1.75rem] font-bold tracking-tight text-gray-900">
+          <div className="mb-5 space-y-1">
+            <h2 className="text-2xl sm:text-[1.75rem] font-bold tracking-tight text-gray-900">
               Sign in to DevMind
             </h2>
             <p className="text-[14px] text-gray-500">Your secure AI workspace awaits.</p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} className="space-y-3 sm:space-y-4">
               {/* Email */}
               <div className="space-y-1.5">
                 <label htmlFor="email" className="block text-[13px] font-semibold text-gray-700">
@@ -362,7 +362,7 @@ export default function LoginPage() {
             </form>
 
           {/* Footer */}
-          <p className="mt-8 text-center text-[13px] text-gray-400">
+          <p className="mt-5 sm:mt-7 text-center text-[13px] text-gray-400">
             No account yet?{" "}
             <Link href="/register" className="font-semibold text-violet-600 hover:text-violet-700 transition-colors">
               Create one free
@@ -370,7 +370,7 @@ export default function LoginPage() {
           </p>
 
           {/* Trust badges */}
-          <div className="mt-10 flex items-center justify-center gap-5">
+          <div className="mt-5 sm:mt-8 flex items-center justify-center gap-4 sm:gap-5">
             {["SOC 2", "GDPR", "AES-256"].map((badge) => (
               <div key={badge} className="flex items-center gap-1.5">
                 <svg className="h-3 w-3 text-gray-300" fill="currentColor" viewBox="0 0 20 20">
