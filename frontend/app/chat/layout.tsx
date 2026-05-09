@@ -154,7 +154,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground font-sans">
+    <div className="flex h-[100dvh] overflow-hidden bg-background text-foreground font-sans">
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-20 md:hidden" onClick={() => setSidebarOpen(false)} />
@@ -164,8 +164,8 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       <aside
         className={`absolute md:relative z-30 h-full flex flex-col transition-all duration-300 ease-in-out bg-card/95 backdrop-blur-xl md:bg-card/50 overflow-hidden shrink-0
           ${sidebarOpen
-            ? "w-64 translate-x-0 border-r border-border"
-            : "w-64 -translate-x-full md:w-0 md:translate-x-0 md:border-r-0"}`}
+            ? "w-[80vw] max-w-[280px] translate-x-0 border-r border-border"
+            : "w-[80vw] max-w-[280px] -translate-x-full md:w-0 md:translate-x-0 md:border-r-0"}`}
       >
         <div className="flex items-center justify-between p-4 pb-2">
           <div className="flex items-center gap-2">
@@ -276,18 +276,18 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
             <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(!sidebarOpen)} className="mr-2 h-9 w-9">
               <Menu size={20} />
             </Button>
-            <div className="font-semibold text-sm select-none">DevMind Enterprise</div>
+            <div className="font-semibold text-sm select-none truncate max-w-[120px] sm:max-w-none">DevMind</div>
           </div>
           {/* Navigation Links */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <Link href="/analizer">
-              <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">
-                <Bot size={13} className="text-primary" /> <span className="max-[500px]:hidden">Analizer</span>
+              <Button size="sm" variant="ghost" className="h-8 px-2 sm:px-3 gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60">
+                <Bot size={13} className="text-primary shrink-0" /> <span className="hidden sm:inline">Analizer</span>
               </Button>
             </Link>
             <Link href="/agent">
-              <Button size="sm" variant="secondary" className="h-8 gap-1.5 text-xs bg-muted/60 hover:bg-muted font-medium text-foreground">
-                <Hammer size={13} className="text-primary" /> <span className="max-[500px]:hidden">Open Environment</span>
+              <Button size="sm" variant="secondary" className="h-8 px-2 sm:px-3 gap-1.5 text-xs bg-muted/60 hover:bg-muted font-medium text-foreground">
+                <Hammer size={13} className="text-primary shrink-0" /> <span className="hidden sm:inline">Environment</span>
               </Button>
             </Link>
           </div>

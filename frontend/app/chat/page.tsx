@@ -46,15 +46,15 @@ export default function ChatIndexPage() {
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center text-muted-foreground p-4 bg-background relative font-sans">
-      <div className="text-center space-y-6 w-full max-w-2xl absolute bottom-[45%] translate-y-[50%] transition-all duration-700 ease-in-out px-4">
+      <div className="text-center space-y-4 sm:space-y-6 w-full max-w-xl absolute bottom-[45%] translate-y-[50%] transition-all duration-700 ease-in-out px-3 sm:px-4">
         
         {/* Welcome Header */}
-        <div className="flex flex-col items-center mb-8">
-           <div className="w-16 h-16 bg-primary/10 rounded-xl flex items-center justify-center mb-6 ring-1 ring-primary/20">
-             <Sparkles className="w-8 h-8 text-primary" strokeWidth={1.5} />
+        <div className="flex flex-col items-center mb-6 sm:mb-8">
+           <div className="w-12 h-12 sm:w-16 sm:h-16 bg-primary/10 rounded-xl flex items-center justify-center mb-4 sm:mb-6 ring-1 ring-primary/20">
+             <Sparkles className="w-6 h-6 sm:w-8 sm:h-8 text-primary" strokeWidth={1.5} />
            </div>
-           <h2 className="text-2xl font-semibold text-foreground tracking-tight">What do you want to build today?</h2>
-           <p className="mt-2 text-sm max-w-sm">I'm DevMind, your AI engineering assistant. Let's create something amazing.</p>
+           <h2 className="text-lg sm:text-2xl font-semibold text-foreground tracking-tight text-center px-2">What do you want to build today?</h2>
+           <p className="mt-2 text-xs sm:text-sm max-w-xs sm:max-w-sm text-center px-4">I&apos;m DevMind, your AI engineering assistant. Let&apos;s create something amazing.</p>
         </div>
 
         {/* Input Bar */}
@@ -79,9 +79,9 @@ export default function ChatIndexPage() {
           </Button>
         </form>
         
-        <div className="flex gap-2 justify-center mt-6 flex-wrap">
-           <span className="whitespace-nowrap px-3 py-1.5 rounded-full border border-border bg-card text-xs text-muted-foreground cursor-pointer hover:bg-accent transition-colors" onClick={() => setInputVal("Build a landing page for my SAAS with dark mode")}>Build a Landing Page</span>
-           <span className="whitespace-nowrap px-3 py-1.5 rounded-full border border-border bg-card text-xs text-muted-foreground cursor-pointer hover:bg-accent transition-colors" onClick={() => setInputVal("Create an authentication flow template")}>Authentication Flow</span>
+        <div className="flex gap-2 justify-center mt-4 sm:mt-6 flex-wrap px-2">
+           <span className="px-3 py-1.5 rounded-full border border-border bg-card text-xs text-muted-foreground cursor-pointer hover:bg-accent transition-colors" onClick={() => setInputVal("Build a landing page for my SAAS with dark mode")}>Build a Landing Page</span>
+           <span className="px-3 py-1.5 rounded-full border border-border bg-card text-xs text-muted-foreground cursor-pointer hover:bg-accent transition-colors" onClick={() => setInputVal("Create an authentication flow template")}>Auth Flow</span>
         </div>
 
       </div>

@@ -99,12 +99,12 @@ export default function ChatSessionPage() {
   const isEmpty = messages.length === 0 && !loading;
 
   return (
-    <div className="flex flex-col h-full w-full bg-background relative selection:bg-primary/30 font-sans">
+    <div className="flex flex-col h-full w-full bg-background relative selection:bg-primary/30 font-sans overflow-hidden">
 
       {/* Messages */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto p-4 space-y-6 font-mono text-sm pt-16 pb-24"
+        className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 sm:space-y-6 font-mono text-sm pt-16 pb-28"
       >
         {loading && (
           <div className="flex items-center justify-center text-muted-foreground animate-pulse h-full">Loading...</div>
@@ -151,22 +151,22 @@ export default function ChatSessionPage() {
       <div
         className={`transition-all duration-[800ms] ease-[cubic-bezier(0.23,1,0.32,1)] p-4 z-20
           ${isEmpty
-            ? "absolute bottom-[45%] left-0 right-0 translate-y-[50%] bg-transparent pt-0"
-            : "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-10"
+            ? "absolute bottom-[45%] left-0 right-0 translate-y-[50%] bg-transparent pt-0 px-3 sm:px-4"
+            : "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 sm:pb-0"
           }`}
       >
         {isEmpty && (
-          <div className="flex flex-col items-center mb-8">
-            <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mb-5 ring-1 ring-primary/20">
-              <Sparkles className="w-7 h-7 text-primary" />
+          <div className="flex flex-col items-center mb-6 sm:mb-8">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-primary/10 rounded-2xl flex items-center justify-center mb-4 sm:mb-5 ring-1 ring-primary/20">
+              <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 text-primary" />
             </div>
-            <h2 className="text-xl font-semibold text-foreground tracking-tight">What&apos;s on your mind?</h2>
+            <h2 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">What&apos;s on your mind?</h2>
           </div>
         )}
         <form
           onSubmit={sendMessage}
-          className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 pl-4 ${
-            isEmpty ? "max-w-2xl mx-auto bg-card border border-border rounded-xl shadow-2xl" : "max-w-3xl mx-auto bg-card border border-border rounded-xl"
+          className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 pl-3 sm:pl-4 ${
+            isEmpty ? "max-w-xl mx-auto bg-card border border-border rounded-xl shadow-2xl" : "max-w-3xl mx-auto bg-card border border-border rounded-xl"
           }`}
         >
           <DropdownMenu>
@@ -190,11 +190,11 @@ export default function ChatSessionPage() {
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             placeholder={`Ask a question... (Model: ${models.find(m => m.id === selectedModel)?.name})`}
-            className={`flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-4 h-auto text-sm ${!isEmpty && "pl-[15px]"}`}
+            className={`flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-3 sm:py-4 h-auto text-sm ${!isEmpty && "pl-[12px] sm:pl-[15px]"}`}
             autoFocus
           />
-          <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-10 w-10 rounded-xl bg-primary text-primary-foreground cursor-pointer">
-            <Send className="w-4 h-4" />
+          <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-primary text-primary-foreground cursor-pointer shrink-0">
+            <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </Button>
         </form>
       </div>
