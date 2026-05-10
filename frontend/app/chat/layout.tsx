@@ -252,10 +252,7 @@ export default function ChatLayout({
 
           <div className="flex-1 overflow-y-auto px-3 space-y-1">
             {!hasLoadedChats && isLoadingChats ? (
-              <ChatHistoryLoading
-                title="Loading chat history"
-                description="Pulling in your previous conversations so the sidebar is ready."
-              />
+              <ChatHistoryLoading />
             ) : (
               <>
                 {regularChats.map((chat) => {

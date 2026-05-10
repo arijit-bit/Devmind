@@ -273,10 +273,7 @@ function AgentLayoutInner({
 
           <div className="flex-1 overflow-y-auto px-3 space-y-1">
             {!hasLoadedChats && isLoadingChats ? (
-              <ChatHistoryLoading
-                title="Loading projects"
-                description="Restoring your project chat history and workspace sessions."
-              />
+              <ChatHistoryLoading />
             ) : (
               <>
                 {projectChats.length === 0 && (
