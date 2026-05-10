@@ -72,8 +72,8 @@ import {
 } from "@/components/ui/hover-card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SeverityBadge } from "@/components/severity-badge";
+import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { ModeToggle } from "@/components/mode-toggle";
 import { toast } from "sonner";
 import {
@@ -897,16 +897,17 @@ export default function AgentsPage() {
                                                                 })()}
 
                                                                 {/* Common accordion for all agents */}
-                                                                <Accordion defaultValue={["full-analysis"]}>
-                                                                    <AccordionItem value="full-analysis" className="border-none">
-                                                                        <AccordionTrigger>Full Analysis</AccordionTrigger>
-                                                                        <AccordionContent>
-                                                                            <div className="whitespace-pre-wrap text-sm leading-relaxed pb-4">
-                                                                                {agent.result}
-                                                                            </div>
-                                                                        </AccordionContent>
-                                                                    </AccordionItem>
-                                                                </Accordion>
+                                                                        <Accordion defaultValue={["full-analysis"]}>
+                                                                            <AccordionItem value="full-analysis" className="border-none">
+                                                                                <AccordionTrigger>Full Analysis</AccordionTrigger>
+                                                                                <AccordionContent>
+                                                                            <MarkdownRenderer
+                                                                                content={agent.result}
+                                                                                className="pb-4 text-sm"
+                                                                            />
+                                                                                </AccordionContent>
+                                                                            </AccordionItem>
+                                                                        </Accordion>
                                                             </div>
                                                         )}
                                                     </CardContent>
