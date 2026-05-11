@@ -110,7 +110,7 @@ export default function ChatSessionPage() {
           <div className="flex items-center justify-center text-muted-foreground animate-pulse h-full">Loading...</div>
         )}
         {messages.map((msg, i) => (
-          <div key={msg.id || i} className={`flex flex-col max-w-3xl mx-auto w-full space-y-1 ${msg.role === "user" ? "items-end" : "items-start"}`}>
+          <div key={msg.id || i} className={`mx-auto flex w-full max-w-3xl flex-col space-y-1 ${msg.role === "user" ? "items-end" : "items-start"}`}>
             <span className="text-xs pl-2 font-bold text-muted-foreground uppercase opacity-70 tracking-widest flex items-center gap-2">
               {msg.role === "user" ? "You" : "DevMind"}
               {msg.role === "ai" && msg.usedModel && msg.usedModel !== "none" && (
@@ -119,10 +119,10 @@ export default function ChatSessionPage() {
                 </span>
               )}
             </span>
-            <div className={`rounded-xl max-w-[85%] ${
+            <div className={`rounded-xl ${
               msg.role === "user"
-                ? "bg-primary text-primary-foreground rounded-tr-sm p-4 whitespace-pre-wrap font-mono text-sm"
-                : "bg-muted/40 text-foreground border border-border/50 dark:bg-card/30 rounded-tl-sm px-5 py-4 text-sm"
+                ? "max-w-[92%] sm:max-w-[85%] bg-primary text-primary-foreground rounded-tr-sm p-4 whitespace-pre-wrap font-mono text-sm"
+                : "w-full max-w-full sm:max-w-[92%] bg-muted/40 text-foreground border border-border/50 dark:bg-card/30 rounded-tl-sm px-4 sm:px-5 py-4 text-sm"
             }`}>
               {msg.role === "user" ? (
                 msg.content
@@ -134,8 +134,8 @@ export default function ChatSessionPage() {
         ))}
 
         {isSending && (
-          <div className="flex flex-col max-w-3xl mx-auto w-full space-y-1 items-start">
-            <div className="px-2 py-4 text-sm flex items-center gap-3 max-w-[85%] text-muted-foreground">
+          <div className="mx-auto flex w-full max-w-3xl flex-col space-y-1 items-start">
+            <div className="flex w-full max-w-full items-center gap-3 px-2 py-4 text-sm text-muted-foreground sm:max-w-[92%]">
               <div className="flex space-x-1.5">
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
