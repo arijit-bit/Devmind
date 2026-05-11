@@ -68,7 +68,7 @@ function extractTextFromNode(node?: MarkdownAstNode): string {
 
 export function MarkdownRenderer({ content, className = "" }: Props) {
   return (
-    <div className={`markdown-body ${className}`}>
+    <div className={`markdown-body min-w-0 max-w-full overflow-x-hidden ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex, rehypeHighlight]}
@@ -77,10 +77,10 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
             const raw = extractTextFromNode(node);
 
             return (
-              <div className="group relative my-4">
+              <div className="group relative my-4 max-w-full">
                 <pre
                   {...props}
-                  className="overflow-x-auto rounded-xl border border-[#30363d] !bg-[#0d1117] p-4 text-[13px] leading-relaxed"
+                  className="max-w-full overflow-x-auto rounded-xl border border-[#30363d] !bg-[#0d1117] p-4 text-[13px] leading-relaxed"
                 >
                   {children}
                 </pre>
@@ -122,7 +122,7 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
           },
           td({ children }) {
             return (
-              <td className="border border-border/50 px-3 py-2 text-sm text-foreground/80">
+              <td className="break-words border border-border/50 px-3 py-2 text-sm text-foreground/80">
                 {children}
               </td>
             );

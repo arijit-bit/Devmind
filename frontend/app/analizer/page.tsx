@@ -483,27 +483,27 @@ export default function AgentsPage() {
     }
 
     return (
-        <div className="h-screen overflow-hidden bg-background flex flex-col">
+        <div className="flex h-screen flex-col overflow-hidden bg-background">
             {/* ─── Header ────────────────────────────────────── */}
-            <header className="sticky top-0 z-50 flex items-center justify-between border-b border-border bg-background/80 backdrop-blur-sm px-4 py-3">
-                <div className="flex items-center gap-3">
+            <header className="sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-sm">
+                <div className="flex min-w-0 items-center gap-3">
                     <Link href="/" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Back to home">
                         <ArrowLeft className="h-5 w-5" />
                     </Link>
-                    <Separator orientation="vertical" className="h-6" />
+                    <Separator orientation="vertical" className="hidden h-6 sm:block" />
                     <Brain className="h-6 w-6 text-primary" />
-                    <div>
-                        <h1 className="text-lg font-semibold">Multi-Agent Analyzer</h1>
+                    <div className="min-w-0">
+                        <h1 className="truncate text-base font-semibold sm:text-lg">Multi-Agent Analyzer</h1>
                         <p className="text-xs text-muted-foreground">4 agents · Parallel execution</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                     <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
-                        <SheetTrigger render={<Button variant="outline" size="sm" className="gap-1.5 hidden sm:flex" />}>
+                        <SheetTrigger render={<Button variant="outline" size="sm" className="gap-1.5 px-2 sm:px-3" />}>
                             <History className="h-4 w-4" />
-                            History
+                            <span className="hidden sm:inline">History</span>
                         </SheetTrigger>
-                        <SheetContent side="right" className="w-[400px] sm:w-[540px] overflow-y-auto">
+                        <SheetContent side="right" className="w-screen max-w-full overflow-y-auto sm:w-[540px]">
                             <SheetHeader>
                                 <SheetTitle>Analysis History</SheetTitle>
                                 <SheetDescription>
@@ -519,8 +519,8 @@ export default function AgentsPage() {
                                 ) : (
                                     history.map(record => (
                                         <Card key={record.id} className="p-3 transition-colors hover:bg-muted/30">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <span className="text-xs font-semibold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{record.date}</span>
+                                            <div className="mb-2 flex items-start justify-between gap-2">
+                                                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground break-words">{record.date}</span>
                                                 <div className="flex gap-1">
                                                     <Tooltip>
                                                         <TooltipTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => downloadHistoryMd(record)} />}>
@@ -568,8 +568,8 @@ export default function AgentsPage() {
                 </div>
             </header>
 
-            <div className="flex-1 overflow-y-auto">
-            <div className="mx-auto max-w-7xl px-4 py-6">
+            <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+            <div className="mx-auto w-full max-w-7xl px-4 py-6">
                 {/* ─── Top-level success alert ─── */}
                 {totalDuration !== null && !isAnalyzing && (
                     <Alert className="mb-6">
@@ -606,7 +606,7 @@ export default function AgentsPage() {
 
                 <div className="grid gap-6 lg:grid-cols-5">
                     {/* ─── Code Input Panel (Left) ─── */}
-                    <div className="lg:col-span-2 flex flex-col lg:sticky lg:top-6 lg:max-h-[calc(100vh-140px)] max-h-[600px]">
+                    <div className="flex min-w-0 flex-col max-h-[600px] lg:col-span-2 lg:sticky lg:top-6 lg:max-h-[calc(100vh-140px)]">
                         <Card className="flex flex-col h-full">
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
@@ -690,7 +690,7 @@ export default function AgentsPage() {
                     </div>
 
                     {/* ─── Results Panel (Right) ─── */}
-                    <div className="lg:col-span-3">
+                    <div className="min-w-0 lg:col-span-3">
                         {/* Progress bar during analysis */}
                         {isAnalyzing && (
                             <div className="mb-4 space-y-2">
@@ -766,15 +766,15 @@ export default function AgentsPage() {
                                 )}
 
                                 {/* Tabs for each agent */}
-                                <Tabs defaultValue="complexity">
-                                    <TabsList className="grid w-full grid-cols-4">
+                                <Tabs defaultValue="complexity" className="min-w-0">
+                                    <TabsList className="grid h-auto w-full min-w-0 grid-cols-4">
                                         {(["complexity", "security", "refactor", "docs"] as AgentId[]).map((id) => {
                                             const meta = AGENT_META[id];
                                             const agent = agents.find((a) => a.id === id);
                                             return (
-                                                <TabsTrigger key={id} value={id} className="gap-1.5 text-xs sm:text-sm">
+                                                <TabsTrigger key={id} value={id} className="min-w-0 gap-1 px-1 text-[11px] sm:gap-1.5 sm:px-2 sm:text-sm">
                                                     <meta.icon className={`h-4 w-4 ${meta.color}`} />
-                                                    <span className="hidden sm:inline">{meta.name.split(" ")[0]}</span>
+                                                    <span className="truncate">{meta.name.split(" ")[0]}</span>
                                                     {agent?.status === "complete" && <CheckCircle2 className="h-3 w-3 text-green-500" />}
                                                     {agent?.status === "failed" && <XCircle className="h-3 w-3 text-destructive" />}
                                                 </TabsTrigger>
@@ -788,15 +788,15 @@ export default function AgentsPage() {
                                         const IconComp = meta.icon;
 
                                         return (
-                                            <TabsContent key={id} value={id} className="mt-4">
-                                                <Card className="animate-agent-card">
-                                                    <CardHeader className="flex flex-row items-center justify-between">
-                                                        <div className="flex items-center gap-3">
+                                            <TabsContent key={id} value={id} className="mt-4 min-w-0">
+                                                <Card className="min-w-0 animate-agent-card">
+                                                    <CardHeader className="flex flex-row items-start justify-between gap-3">
+                                                        <div className="flex min-w-0 items-center gap-3">
                                                             <div className={`flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10`}>
                                                                 <IconComp className={`h-5 w-5 ${meta.color}`} />
                                                             </div>
-                                                            <div>
-                                                                <CardTitle className="text-lg">{meta.name}</CardTitle>
+                                                            <div className="min-w-0">
+                                                                <CardTitle className="break-words text-lg">{meta.name}</CardTitle>
                                                                 {agent?.durationMs ? (
                                                                     <CardDescription className="flex items-center gap-2 flex-wrap">
                                                                         <span className="flex items-center gap-1">
@@ -812,7 +812,7 @@ export default function AgentsPage() {
                                                                 ) : null}
                                                             </div>
                                                         </div>
-                                                        <div className="flex items-center gap-2">
+                                                        <div className="flex shrink-0 items-center gap-2">
                                                             {agent && getStatusBadge(agent.status)}
                                                             {agent?.status === "complete" && (
                                                                 <Tooltip>
@@ -828,7 +828,7 @@ export default function AgentsPage() {
                                                             )}
                                                         </div>
                                                     </CardHeader>
-                                                    <CardContent>
+                                                    <CardContent className="min-w-0">
                                                         {/* Loading skeleton */}
                                                         {(agent?.status === "running" || agent?.status === "pending") && (
                                                             <div className="space-y-3">
@@ -853,7 +853,7 @@ export default function AgentsPage() {
 
                                                         {/* Result content */}
                                                         {agent?.status === "complete" && agent.result && (
-                                                            <div className="max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
+                                                            <div className="custom-scrollbar max-h-[500px] min-w-0 overflow-x-hidden overflow-y-auto pr-1 sm:pr-2">
                                                                 {/* Security-specific table */}
                                                                 {id === "security" && (() => {
                                                                     const findings = parseSecurityFindings(agent.result);
@@ -872,9 +872,9 @@ export default function AgentsPage() {
                                                                                 <Table>
                                                                                     <TableHeader>
                                                                                         <TableRow>
-                                                                                            <TableHead className="w-[100px]">Severity</TableHead>
-                                                                                            <TableHead>Issue</TableHead>
-                                                                                            <TableHead className="w-[60px]">Line</TableHead>
+                                                                                            <TableHead className="w-[90px] !whitespace-normal">Severity</TableHead>
+                                                                                            <TableHead className="!whitespace-normal">Issue</TableHead>
+                                                                                            <TableHead className="hidden w-[60px] sm:table-cell">Line</TableHead>
                                                                                         </TableRow>
                                                                                     </TableHeader>
                                                                                     <TableBody>
@@ -883,8 +883,8 @@ export default function AgentsPage() {
                                                                                                 <TableCell>
                                                                                                     <SeverityBadge severity={finding.severity} />
                                                                                                 </TableCell>
-                                                                                                <TableCell className="text-sm">{finding.issue}</TableCell>
-                                                                                                <TableCell className="text-sm text-muted-foreground">{finding.line}</TableCell>
+                                                                                                <TableCell className="whitespace-normal break-words text-sm">{finding.issue}</TableCell>
+                                                                                                <TableCell className="hidden text-sm text-muted-foreground sm:table-cell">{finding.line}</TableCell>
                                                                                             </TableRow>
                                                                                         ))}
                                                                                     </TableBody>
@@ -903,7 +903,7 @@ export default function AgentsPage() {
                                                                                 <AccordionContent>
                                                                             <MarkdownRenderer
                                                                                 content={agent.result}
-                                                                                className="pb-4 text-sm"
+                                                                                className="max-w-full break-words pb-4 text-sm"
                                                                             />
                                                                                 </AccordionContent>
                                                                             </AccordionItem>
