@@ -336,11 +336,6 @@ function AgentLayoutInner({
                                 }
                               />
                               <span className={`truncate ${isActive ? "font-medium" : ""}`}>{chat.title}</span>
-                              {isActive && (
-                                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary/70">
-                                  <span className="sr-only">Current</span>
-                                </span>
-                              )}
                             </div>
                           </Link>
 
