@@ -99,7 +99,7 @@ function AgentLayoutInner({
   const pathname = usePathname();
   useAgent();
 
-  const currentChatIdFromUrl = pathname?.match(/\/agent\/chat\/(\d+)/)?.[1];
+  const currentChatIdFromUrl = pathname?.match(/\/agent\/chat\/([^/]+)/)?.[1];
 
   const loadChats = useCallback(() => {
     setIsLoadingChats(true);

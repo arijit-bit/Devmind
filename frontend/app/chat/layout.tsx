@@ -67,7 +67,7 @@ export default function ChatLayout({
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   const openMenuRef = useRef<HTMLDivElement>(null);
 
-  const currentChatIdFromUrl = pathname?.match(/\/chat\/(\d+)/)?.[1];
+  const currentChatIdFromUrl = pathname?.match(/\/chat\/([^/]+)/)?.[1];
 
   useEffect(() => {
     const token = localStorage.getItem("token");
