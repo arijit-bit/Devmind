@@ -323,7 +323,7 @@ function AgentLayoutInner({
                             <div
                               className={`flex cursor-pointer items-center gap-2 rounded-md p-2 pr-16 text-sm transition-colors ${
                                 isActive
-                                  ? "border border-primary/40 bg-primary/18 text-primary shadow-[inset_0_0_0_1px_rgba(99,102,241,0.14)]"
+                                  ? "border border-primary/20 bg-primary/8 text-foreground"
                                   : "text-foreground/80 hover:bg-accent/50"
                               }`}
                             >
@@ -331,14 +331,14 @@ function AgentLayoutInner({
                                 size={13}
                                 className={
                                   isActive
-                                    ? "shrink-0 text-primary"
+                                    ? "shrink-0 text-foreground"
                                     : "shrink-0 text-primary/50"
                                 }
                               />
-                              <span className={`truncate ${isActive ? "font-semibold" : ""}`}>{chat.title}</span>
+                              <span className={`truncate ${isActive ? "font-medium" : ""}`}>{chat.title}</span>
                               {isActive && (
-                                <span className="ml-auto rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-                                  Current
+                                <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary/70">
+                                  <span className="sr-only">Current</span>
                                 </span>
                               )}
                             </div>
