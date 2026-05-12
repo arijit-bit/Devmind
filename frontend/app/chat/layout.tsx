@@ -340,7 +340,7 @@ export default function ChatLayout({
                             <div
                               className={`flex cursor-pointer items-center gap-2 rounded-md p-2 pr-10 text-sm transition-colors ${
                                 isActive
-                                  ? "border border-primary/30 bg-primary/12 text-primary shadow-[inset_0_0_0_1px_rgba(99,102,241,0.08)]"
+                                  ? "border border-primary/40 bg-primary/18 text-primary shadow-[inset_0_0_0_1px_rgba(99,102,241,0.14)]"
                                   : "text-foreground/80 hover:bg-accent/50"
                               }`}
                             >
@@ -350,7 +350,7 @@ export default function ChatLayout({
                               />
                               <span className={`truncate ${isActive ? "font-semibold" : ""}`}>{chat.title}</span>
                               {isActive && (
-                                <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                                <span className="ml-auto rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
                                   Current
                                 </span>
                               )}
