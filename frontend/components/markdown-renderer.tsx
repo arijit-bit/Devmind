@@ -48,13 +48,23 @@ function looksLikeMathExpression(value: string): boolean {
 }
 
 function sanitizeMathContent(value: string): string {
-  return value
+  let sanitized = value
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]*\n[ \t]*/g, " ")
     .replace(/\s{2,}/g, " ")
     .replace(/\{\s+/g, "{")
     .replace(/\s+\}/g, "}")
     .trim();
+
+  if (sanitized.includes("\\right") && !sanitized.includes("\\left")) {
+    sanitized = sanitized.replace(/\\right\b/g, "");
+  }
+
+  if (sanitized.includes("\\left") && !sanitized.includes("\\right")) {
+    sanitized = sanitized.replace(/\\left\b/g, "");
+  }
+
+  return sanitized.trim();
 }
 
 function wrapMathExpression(value: string): string {
@@ -68,7 +78,13 @@ function wrapMathExpression(value: string): string {
 }
 
 function normalizeMathMarkdown(content: string): string {
-  let normalized = content.replace(/\[([\s\S]*?)\](?!\()/g, (match, inner) => {
+  let normalized = content.replace(/\$\$([^$\n]+?)\$([^$\n]+?)\$\$\$/g, (_, outer, inner) => {
+    const left = sanitizeMathContent(outer);
+    const right = sanitizeMathContent(inner);
+    return `\n$$\n${left}\\left(${right}\\right)\n$$\n`;
+  });
+
+  normalized = normalized.replace(/\[([\s\S]*?)\](?!\()/g, (match, inner) => {
     return looksLikeMathExpression(inner) ? wrapMathExpression(inner) : match;
   });
 
@@ -87,6 +103,31 @@ function normalizeMathMarkdown(content: string): string {
 
     return useBlockMath ? `\n$$\n${sanitized}\n$$\n` : `$${sanitized}$`;
   });
+
+  normalized = normalized
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+
+      if (!trimmed || trimmed.includes("$")) {
+        return line;
+      }
+
+      if (!looksLikeMathExpression(trimmed)) {
+        return line;
+      }
+
+      const equationLike =
+        /\\(?:frac|sum|cdot|approx|left|right)/.test(trimmed) ||
+        /[=_^]/.test(trimmed);
+
+      if (!equationLike) {
+        return line;
+      }
+
+      return wrapMathExpression(trimmed);
+    })
+    .join("\n");
 
   return normalized;
 }
