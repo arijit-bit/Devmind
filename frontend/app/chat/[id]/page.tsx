@@ -152,7 +152,7 @@ export default function ChatSessionPage() {
         className={`transition-all duration-[800ms] ease-[cubic-bezier(0.23,1,0.32,1)] p-4 z-20
           ${isEmpty
             ? "absolute bottom-[45%] left-0 right-0 translate-y-[50%] bg-transparent pt-0 px-3 sm:px-4"
-            : "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 lg:pb-4"
+            : "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/80 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 lg:pb-4 dark:via-background/95"
           }`}
       >
         {isEmpty && (
