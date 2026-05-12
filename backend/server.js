@@ -10,22 +10,38 @@ const app = express();
 const PORT = process.env.PORT;
 if (!PORT) throw new Error("PORT environment variable must be set.");
 
-const allowedOrigins = [
+const allowedOrigins = new Set([
   process.env.FRONTEND_URL || 'http://localhost:3002',
   'http://localhost:3002',
   'https://devmind-omega.vercel.app',
+]);
+
+const allowedOriginPatterns = [
+  /^https:\/\/devmind(?:-[a-z0-9-]+)?\.vercel\.app$/,
 ];
-app.use(cors({
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  if (allowedOrigins.has(origin)) return true;
+  return allowedOriginPatterns.some((pattern) => pattern.test(origin));
+};
+
+const corsOptions = {
   origin: (origin, callback) => {
-    // Allow requests with no origin (e.g. mobile apps, curl)
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
+    // Allow requests with no origin (e.g. curl, mobile apps, server-to-server traffic).
+    if (isAllowedOrigin(origin)) {
+      return callback(null, true);
     }
+    return callback(new Error('Not allowed by CORS'));
   },
   credentials: true,
-}));
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
+};
+
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 app.use(express.json());
 
 // Routes
