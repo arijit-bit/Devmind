@@ -33,101 +33,33 @@ type MarkdownCodeProps = HTMLAttributes<HTMLElement> & {
   children?: ReactNode;
 };
 
-function looksLikeMathExpression(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
-
-  const latexCommands = /\\(?:begin|end|frac|cdot|sqrt|sum|int|alpha|beta|gamma|theta|pi|times|leq|geq|neq|left|right|ldots|cdots)/;
-  const mathOperators = /[=^_]|[+\-*/<>]/;
-  const functionPattern = /\b[a-zA-Z]\w*\s*\([^()]+\)/;
-
-  return latexCommands.test(trimmed) || (
-    mathOperators.test(trimmed) &&
-    (functionPattern.test(trimmed) || /\d/.test(trimmed))
-  );
-}
-
-function sanitizeMathContent(value: string): string {
-  let sanitized = value
-    .replace(/\r\n?/g, "\n")
-    .replace(/[ \t]*\n[ \t]*/g, " ")
-    .replace(/\s{2,}/g, " ")
-    .replace(/\{\s+/g, "{")
-    .replace(/\s+\}/g, "}")
-    .trim();
-
-  if (sanitized.includes("\\right") && !sanitized.includes("\\left")) {
-    sanitized = sanitized.replace(/\\right\b/g, "");
-  }
-
-  if (sanitized.includes("\\left") && !sanitized.includes("\\right")) {
-    sanitized = sanitized.replace(/\\left\b/g, "");
-  }
-
-  return sanitized.trim();
-}
-
-function wrapMathExpression(value: string): string {
-  const trimmed = sanitizeMathContent(value);
-  const isBlockMath =
-    /\\begin\{/.test(trimmed) ||
-    /\\\\/.test(trimmed) ||
-    trimmed.length > 80;
-
-  return isBlockMath ? `\n$$\n${trimmed}\n$$\n` : `$${trimmed}$`;
-}
-
+/**
+ * Normalizes math delimiters so remark-math can parse them correctly.
+ *
+ * Handles:
+ *  - \[...\]  → $$...$$  (display math, alternate LaTeX syntax)
+ *  - \(...\)  → $...$    (inline math, alternate LaTeX syntax)
+ *  - Unbalanced $$ (single $ adjacent to another $) — left as-is for remark-math
+ *
+ * Does NOT try to auto-detect and wrap arbitrary text as math —
+ * that heuristic is fragile and causes more problems than it solves.
+ * The AI should output proper $...$ delimiters for math content.
+ */
 function normalizeMathMarkdown(content: string): string {
-  let normalized = content.replace(/\$\$([^$\n]+?)\$([^$\n]+?)\$\$\$/g, (_, outer, inner) => {
-    const left = sanitizeMathContent(outer);
-    const right = sanitizeMathContent(inner);
-    return `\n$$\n${left}\\left(${right}\\right)\n$$\n`;
-  });
+  // Replace \[...\] with $$ ... $$ (block/display math)
+  let normalized = content.replace(
+    /\\\[\s*([\s\S]*?)\s*\\\]/g,
+    (_, inner) => `\n$$\n${inner.trim()}\n$$\n`
+  );
 
-  normalized = normalized.replace(/\[([\s\S]*?)\](?!\()/g, (match, inner) => {
-    return looksLikeMathExpression(inner) ? wrapMathExpression(inner) : match;
-  });
+  // Replace \(...\) with $...$ (inline math)
+  normalized = normalized.replace(
+    /\\\(\s*([\s\S]*?)\s*\\\)/g,
+    (_, inner) => `$${inner.trim()}$`
+  );
 
-  normalized = normalized.replace(/\(\s*([^()\n]+?)\s*\)/g, (match, inner) => {
-    return looksLikeMathExpression(inner) ? `$${inner.trim()}$` : match;
-  });
-
-  normalized = normalized.replace(/\$([\s\S]*?)\$/g, (match, inner) => {
-    if (!looksLikeMathExpression(inner)) return match;
-
-    const sanitized = sanitizeMathContent(inner);
-    const useBlockMath =
-      sanitized.length > 80 ||
-      /\\begin\{/.test(sanitized) ||
-      /\\frac|\\sum|\\int|\\prod|\\approx/.test(sanitized);
-
-    return useBlockMath ? `\n$$\n${sanitized}\n$$\n` : `$${sanitized}$`;
-  });
-
-  normalized = normalized
-    .split("\n")
-    .map((line) => {
-      const trimmed = line.trim();
-
-      if (!trimmed || trimmed.includes("$")) {
-        return line;
-      }
-
-      if (!looksLikeMathExpression(trimmed)) {
-        return line;
-      }
-
-      const equationLike =
-        /\\(?:frac|sum|cdot|approx|left|right)/.test(trimmed) ||
-        /[=_^]/.test(trimmed);
-
-      if (!equationLike) {
-        return line;
-      }
-
-      return wrapMathExpression(trimmed);
-    })
-    .join("\n");
+  // Fix malformed $$$ (triple dollar) — treat as $$ + $
+  normalized = normalized.replace(/\$\$\$/g, "$$");
 
   return normalized;
 }
