@@ -104,13 +104,13 @@ export default function ChatSessionPage() {
       {/* Messages */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 sm:space-y-6 font-mono text-sm pt-16 pb-28"
+        className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 sm:space-y-6 font-mono text-sm pt-16 pb-32 lg:pb-40"
       >
         {loading && (
           <div className="flex items-center justify-center text-muted-foreground animate-pulse h-full">Loading...</div>
         )}
         {messages.map((msg, i) => (
-          <div key={msg.id || i} className={`mx-auto flex w-full max-w-3xl flex-col space-y-1 ${msg.role === "user" ? "items-end" : "items-start"}`}>
+          <div key={msg.id || i} className={`mx-auto flex w-full max-w-4xl flex-col space-y-1 ${msg.role === "user" ? "items-end" : "items-start"}`}>
             <span className="text-xs pl-2 font-bold text-muted-foreground uppercase opacity-70 tracking-widest flex items-center gap-2">
               {msg.role === "user" ? "You" : "DevMind"}
               {msg.role === "ai" && msg.usedModel && msg.usedModel !== "none" && (
@@ -122,7 +122,7 @@ export default function ChatSessionPage() {
             <div className={`rounded-xl ${
               msg.role === "user"
                 ? "max-w-[92%] sm:max-w-[85%] bg-primary text-primary-foreground rounded-tr-sm p-4 whitespace-pre-wrap font-mono text-sm"
-                : "w-full max-w-full sm:max-w-[92%] bg-muted/40 text-foreground border border-border/50 dark:bg-card/30 rounded-tl-sm px-4 sm:px-5 py-4 text-sm"
+                : "w-full max-w-full bg-muted/40 text-foreground border border-border/50 dark:bg-card/30 rounded-tl-sm px-4 sm:px-5 lg:px-6 py-4 text-sm"
             }`}>
               {msg.role === "user" ? (
                 msg.content
@@ -134,8 +134,8 @@ export default function ChatSessionPage() {
         ))}
 
         {isSending && (
-          <div className="mx-auto flex w-full max-w-3xl flex-col space-y-1 items-start">
-            <div className="flex w-full max-w-full items-center gap-3 px-2 py-4 text-sm text-muted-foreground sm:max-w-[92%]">
+          <div className="mx-auto flex w-full max-w-4xl flex-col space-y-1 items-start">
+            <div className="flex w-full max-w-full items-center gap-3 px-2 py-4 text-sm text-muted-foreground">
               <div className="flex space-x-1.5">
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
                 <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
@@ -152,7 +152,7 @@ export default function ChatSessionPage() {
         className={`transition-all duration-[800ms] ease-[cubic-bezier(0.23,1,0.32,1)] p-4 z-20
           ${isEmpty
             ? "absolute bottom-[45%] left-0 right-0 translate-y-[50%] bg-transparent pt-0 px-3 sm:px-4"
-            : "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 sm:pb-0"
+            : "absolute bottom-3 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 lg:bottom-5 lg:pb-4"
           }`}
       >
         {isEmpty && (
@@ -166,7 +166,7 @@ export default function ChatSessionPage() {
         <form
           onSubmit={sendMessage}
           className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 pl-3 sm:pl-4 ${
-            isEmpty ? "max-w-xl mx-auto bg-card border border-border rounded-xl shadow-2xl" : "max-w-3xl mx-auto bg-card border border-border rounded-xl"
+            isEmpty ? "max-w-xl mx-auto bg-card border border-border rounded-xl shadow-2xl" : "max-w-4xl mx-auto bg-card border border-border rounded-xl"
           }`}
         >
           <DropdownMenu>
