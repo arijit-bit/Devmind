@@ -33,6 +33,42 @@ type MarkdownCodeProps = HTMLAttributes<HTMLElement> & {
   children?: ReactNode;
 };
 
+function looksLikeMathExpression(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+
+  const latexCommands = /\\(?:begin|end|frac|cdot|sqrt|sum|int|alpha|beta|gamma|theta|pi|times|leq|geq|neq|left|right|ldots|cdots)/;
+  const mathOperators = /[=^_]|[+\-*/<>]/;
+  const functionPattern = /\b[a-zA-Z]\w*\s*\([^()]+\)/;
+
+  return latexCommands.test(trimmed) || (
+    mathOperators.test(trimmed) &&
+    (functionPattern.test(trimmed) || /\d/.test(trimmed))
+  );
+}
+
+function wrapMathExpression(value: string): string {
+  const trimmed = value.trim();
+  const isBlockMath =
+    /\\begin\{/.test(trimmed) ||
+    /\\\\/.test(trimmed) ||
+    trimmed.includes("\n");
+
+  return isBlockMath ? `\n$$\n${trimmed}\n$$\n` : `$${trimmed}$`;
+}
+
+function normalizeMathMarkdown(content: string): string {
+  let normalized = content.replace(/\[([\s\S]*?)\](?!\()/g, (match, inner) => {
+    return looksLikeMathExpression(inner) ? wrapMathExpression(inner) : match;
+  });
+
+  normalized = normalized.replace(/\(\s*([^()\n]+?)\s*\)/g, (match, inner) => {
+    return looksLikeMathExpression(inner) ? `$${inner.trim()}$` : match;
+  });
+
+  return normalized;
+}
+
 function CopyButton({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -67,6 +103,8 @@ function extractTextFromNode(node?: MarkdownAstNode): string {
 }
 
 export function MarkdownRenderer({ content, className = "" }: Props) {
+  const normalizedContent = normalizeMathMarkdown(content);
+
   return (
     <div className={`markdown-body min-w-0 max-w-full overflow-x-hidden ${className}`}>
       <ReactMarkdown
@@ -80,7 +118,7 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
               <div className="group relative my-4 max-w-full">
                 <pre
                   {...props}
-                  className="max-w-full overflow-x-auto rounded-xl border border-[#30363d] !bg-[#0d1117] p-4 text-[13px] leading-relaxed"
+                  className="max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-[13px] leading-relaxed text-slate-900 dark:border-[#30363d] dark:bg-[#0d1117] dark:text-[#c9d1d9]"
                 >
                   {children}
                 </pre>
@@ -101,7 +139,7 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
             }
 
             return (
-              <code className={`${className ?? ""} font-mono text-[13px]`} {...props}>
+              <code className={`${className ?? ""} font-mono text-[13px] text-inherit`} {...props}>
                 {children}
               </code>
             );
@@ -202,7 +240,7 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
           },
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </div>
   );
