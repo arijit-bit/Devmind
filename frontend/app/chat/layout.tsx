@@ -65,6 +65,7 @@ export default function ChatLayout({
   const [hasLoadedChats, setHasLoadedChats] = useState(false);
   const [chatToDelete, setChatToDelete] = useState<number | null>(null);
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const openMenuRef = useRef<HTMLDivElement>(null);
 
   const currentChatIdFromUrl = pathname?.match(/\/chat\/(\d+)/)?.[1];
 
@@ -206,6 +207,22 @@ export default function ChatLayout({
     };
   }, [editingId]);
 
+  useEffect(() => {
+    if (openMenuId === null) return;
+
+    const handleOutsidePointer = (event: PointerEvent) => {
+      if (!openMenuRef.current) return;
+      if (!openMenuRef.current.contains(event.target as Node)) {
+        setOpenMenuId(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsidePointer, true);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointer, true);
+    };
+  }, [openMenuId]);
+
   if (isCheckingAuth) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
@@ -341,6 +358,7 @@ export default function ChatLayout({
                           </Link>
 
                           <div
+                            ref={isMenuOpen ? openMenuRef : null}
                             className="absolute right-1 top-1/2 z-30 -translate-y-1/2"
                             onClick={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
