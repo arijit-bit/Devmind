@@ -119,16 +119,24 @@ router.post('/:id/messages', async (req, res) => {
     }
 
     // ── Build Context-Aware Prompt ──
-    const previousMessages = await Message.find({ chat_id: req.params.id, role: 'user' }).sort({ timestamp: 1 });
-    
-    // Filter out the newly saved userMessage just to be safe
-    const previousUserRequests = previousMessages
-      .filter(m => m._id.toString() !== userMessage._id.toString())
-      .map(m => m.content);
+    // Fetch the last 20 messages (≈10 turns) of THIS chat only.
+    // The chat_id filter is the sole isolation boundary — never leaks context from other chats.
+    const historyMessages = await Message
+      .find({ chat_id: req.params.id })
+      .sort({ timestamp: 1 })
+      .limit(20);
+
+    // Exclude the message we just saved (it's appended as "current request" below)
+    const previousTurns = historyMessages
+      .filter(m => m._id.toString() !== userMessage._id.toString());
 
     let finalPrompt = content;
-    if (previousUserRequests.length > 0) {
-      finalPrompt = `${previousUserRequests.join('\n')}\nthese were previous user request, if current user request is relevent from it use this as context otherwise ignore it, it is not mendetory that every time you have to use this context, only use when it is required, never reply like your previous request was that so i will use this, make it secret act smartly\ncurrent user request : ${content}`;
+    if (previousTurns.length > 0) {
+      const historyText = previousTurns
+        .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+        .join('\n');
+
+      finalPrompt = `Previous conversation history (this chat only — use as context if relevant, ignore if not):\n${historyText}\n\nCurrent user request: ${content}`;
     }
 
     // ── AI Integration via Unified Service ──

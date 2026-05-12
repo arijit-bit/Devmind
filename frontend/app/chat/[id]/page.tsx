@@ -34,6 +34,11 @@ export default function ChatSessionPage() {
 
   useEffect(() => {
     if (!chatId) return;
+    // Reset immediately so stale messages from the previous chat
+    // never bleed into this chat's state or context.
+    setMessages([]);
+    setIsSending(false);
+    setStatusMessage("");
     setLoading(true);
     fetchWithAuth(`/chats/${chatId}/messages`)
       .then((data) => setMessages(data))
