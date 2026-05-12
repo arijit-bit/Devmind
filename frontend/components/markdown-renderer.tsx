@@ -47,12 +47,22 @@ function looksLikeMathExpression(value: string): boolean {
   );
 }
 
+function sanitizeMathContent(value: string): string {
+  return value
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]*\n[ \t]*/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\{\s+/g, "{")
+    .replace(/\s+\}/g, "}")
+    .trim();
+}
+
 function wrapMathExpression(value: string): string {
-  const trimmed = value.trim();
+  const trimmed = sanitizeMathContent(value);
   const isBlockMath =
     /\\begin\{/.test(trimmed) ||
     /\\\\/.test(trimmed) ||
-    trimmed.includes("\n");
+    trimmed.length > 80;
 
   return isBlockMath ? `\n$$\n${trimmed}\n$$\n` : `$${trimmed}$`;
 }
@@ -64,6 +74,18 @@ function normalizeMathMarkdown(content: string): string {
 
   normalized = normalized.replace(/\(\s*([^()\n]+?)\s*\)/g, (match, inner) => {
     return looksLikeMathExpression(inner) ? `$${inner.trim()}$` : match;
+  });
+
+  normalized = normalized.replace(/\$([\s\S]*?)\$/g, (match, inner) => {
+    if (!looksLikeMathExpression(inner)) return match;
+
+    const sanitized = sanitizeMathContent(inner);
+    const useBlockMath =
+      sanitized.length > 80 ||
+      /\\begin\{/.test(sanitized) ||
+      /\\frac|\\sum|\\int|\\prod|\\approx/.test(sanitized);
+
+    return useBlockMath ? `\n$$\n${sanitized}\n$$\n` : `$${sanitized}$`;
   });
 
   return normalized;
