@@ -152,7 +152,7 @@ export default function ChatSessionPage() {
         className={`transition-all duration-[800ms] ease-[cubic-bezier(0.23,1,0.32,1)] p-4 z-20
           ${isEmpty
             ? "absolute bottom-[45%] left-0 right-0 translate-y-[50%] bg-transparent pt-0 px-3 sm:px-4"
-            : "absolute bottom-3 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 lg:bottom-5 lg:pb-4"
+            : "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/95 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 lg:pb-4"
           }`}
       >
         {isEmpty && (
@@ -165,8 +165,8 @@ export default function ChatSessionPage() {
         )}
         <form
           onSubmit={sendMessage}
-          className={`relative flex items-center shadow-sm overflow-hidden focus-within:ring-1 focus-within:ring-primary/50 transition-all duration-500 pl-3 sm:pl-4 ${
-            isEmpty ? "max-w-xl mx-auto bg-card border border-border rounded-xl shadow-2xl" : "max-w-4xl mx-auto bg-card border border-border rounded-xl"
+          className={`relative flex items-center overflow-hidden border border-border rounded-xl transition-all duration-500 pl-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] focus-within:ring-1 focus-within:ring-primary/50 sm:pl-4 dark:shadow-sm ${
+            isEmpty ? "max-w-xl mx-auto bg-card dark:shadow-2xl" : "max-w-4xl mx-auto bg-card"
           }`}
         >
           <DropdownMenu>
