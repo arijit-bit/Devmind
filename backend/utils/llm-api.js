@@ -77,11 +77,12 @@ const callRaiden = async (prompt) => {
 };
 
 const callBedrock = async (prompt) => {
+    const apiKey = (process.env.BEDROCK_API_KEY || "ABSKQmVkcm9ja0FQSUtleS04aXE5LWF0LTYzMTgyMzA4NzA4OTpWVkUzRGluaTYxbWlyYnZ5Z0hqeXhOa2liTkExWXdBY1ZxR1kzUkI4S2RmTHJoOSsvZHJBWlhkR25aTT0=").trim();
     const response = await fetch("https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.nova-micro-v1:0/converse", {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${process.env.BEDROCK_API_KEY}`
+            "Authorization": `Bearer ${apiKey}`
         },
         body: JSON.stringify({
             messages: [
@@ -92,7 +93,10 @@ const callBedrock = async (prompt) => {
             ]
         })
     });
-    if (!response.ok) throw new Error("Bedrock API returned " + response.status);
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Bedrock API returned ${response.status}${errorText ? `: ${errorText}` : ""}`);
+    }
     const data = await response.json();
     const content = data?.output?.message?.content;
     const text = Array.isArray(content)
