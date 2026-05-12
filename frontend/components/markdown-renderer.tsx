@@ -151,7 +151,7 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
   const normalizedContent = normalizeMathMarkdown(content);
 
   return (
-    <div className={`markdown-body min-w-0 max-w-full overflow-x-hidden ${className}`}>
+    <div className={`markdown-body min-w-0 max-w-full overflow-x-clip ${className}`}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex, rehypeHighlight]}
@@ -240,20 +240,20 @@ export function MarkdownRenderer({ content, className = "" }: Props) {
           },
           ul({ children }) {
             return (
-              <ul className="mb-3 list-disc space-y-1.5 pl-5 marker:text-primary/60">
+              <ul className="mb-3 list-disc space-y-1.5 pl-7 marker:text-foreground/70 marker:font-sans">
                 {children}
               </ul>
             );
           },
           ol({ children }) {
             return (
-              <ol className="mb-3 list-decimal space-y-1.5 pl-5 marker:text-primary/60">
+              <ol className="mb-3 list-decimal space-y-1.5 pl-7 marker:text-foreground/70 marker:font-sans">
                 {children}
               </ol>
             );
           },
           li({ children }) {
-            return <li className="leading-6 text-foreground/90">{children}</li>;
+            return <li className="leading-7 text-foreground/90 font-sans">{children}</li>;
           },
           blockquote({ children }) {
             return (
