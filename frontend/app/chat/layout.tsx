@@ -261,7 +261,10 @@ export default function ChatLayout({
                   const isMenuOpen = openMenuId === chat.id;
 
                   return (
-                    <div key={chat.id} className="group relative">
+                    <div
+                      key={chat.id}
+                      className={`group relative ${isMenuOpen ? "z-40" : "z-0"}`}
+                    >
                       {isEditing ? (
                         <div className="flex items-center gap-1 rounded-md border border-primary/40 bg-muted/30 p-1 pr-1">
                           <input
@@ -311,12 +314,30 @@ export default function ChatLayout({
                             </div>
                           </Link>
 
-                          <div className="absolute right-1 top-1/2 -translate-y-1/2">
+                          <div
+                            className="absolute right-1 top-1/2 z-30 -translate-y-1/2"
+                            onClick={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => e.stopPropagation()}
+                            onTouchStart={(e) => e.stopPropagation()}
+                          >
                             <button
                               onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
                                 setOpenMenuId(isMenuOpen ? null : chat.id);
+                              }}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                              }}
+                              onPointerDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                              }}
+                              onTouchStart={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
                               }}
                               className={`rounded-md p-1.5 text-muted-foreground transition-all hover:bg-muted hover:text-foreground
                                 md:opacity-0 md:group-hover:opacity-100
@@ -332,13 +353,22 @@ export default function ChatLayout({
                                   className="fixed inset-0 z-40"
                                   onClick={() => setOpenMenuId(null)}
                                 />
-                                <div className="absolute right-0 top-full z-50 mt-1 w-32 overflow-hidden rounded-lg border border-border bg-card py-1 shadow-lg">
+                                <div
+                                  className="absolute right-0 top-full z-[60] mt-1 w-32 overflow-hidden rounded-lg border border-border bg-card py-1 shadow-lg"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onMouseDown={(e) => e.stopPropagation()}
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                  onTouchStart={(e) => e.stopPropagation()}
+                                >
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       setOpenMenuId(null);
                                       startEdit(chat, e);
                                     }}
+                                    onMouseDown={(e) => e.stopPropagation()}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onTouchStart={(e) => e.stopPropagation()}
                                     className="flex w-full items-center gap-2 px-3 py-2 text-xs text-foreground transition-colors hover:bg-muted"
                                   >
                                     <Pencil
@@ -353,6 +383,9 @@ export default function ChatLayout({
                                       setOpenMenuId(null);
                                       promptDeleteChat(chat.id, e);
                                     }}
+                                    onMouseDown={(e) => e.stopPropagation()}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onTouchStart={(e) => e.stopPropagation()}
                                     className="flex w-full items-center gap-2 px-3 py-2 text-xs text-destructive transition-colors hover:bg-destructive/10"
                                   >
                                     <Trash2 size={11} />
