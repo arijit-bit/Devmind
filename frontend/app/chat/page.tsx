@@ -24,7 +24,7 @@ export default function ChatIndexPage() {
       // Create new chat
       const chat = await fetchWithAuth("/chats", {
         method: "POST",
-        body: JSON.stringify({ title: inputVal.substring(0, 40) + "..." }),
+        body: JSON.stringify({ title: inputVal.substring(0, 40) + "...", chat_type: "chatbot" }),
       });
       // Immediately send the first message to backend
       await fetchWithAuth(`/chats/${chat.id}/messages`, {

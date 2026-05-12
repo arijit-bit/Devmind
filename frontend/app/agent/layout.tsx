@@ -37,6 +37,7 @@ type ProjectChat = {
   id: number;
   title: string;
   is_project?: boolean;
+  chat_type?: "chatbot" | "agent";
 };
 
 type SessionUser = {
@@ -102,7 +103,7 @@ function AgentLayoutInner({
 
   const loadChats = useCallback(() => {
     setIsLoadingChats(true);
-    fetchWithAuth("/chats")
+    fetchWithAuth("/chats?type=agent")
       .then((data) => {
         const localIds = getLocalProjectIds();
         const merged = data.map((c: ProjectChat) => ({
@@ -150,7 +151,7 @@ function AgentLayoutInner({
     return () => window.removeEventListener("devmind-chats-refresh", loadChats);
   }, [loadChats]);
 
-  const projectChats = allChats.filter((c) => c.is_project);
+  const projectChats = allChats.filter((c) => c.chat_type === "agent" || c.is_project);
 
   const createNewProject = () => {
     router.push("/agent");
@@ -416,7 +417,7 @@ function AgentLayoutInner({
           <ProjectInitModal
             onProjectCreated={(chatId: number) => {
               addLocalProjectId(chatId);
-              fetchWithAuth("/chats")
+              fetchWithAuth("/chats?type=agent")
                 .then((data) => {
                   const localIds = getLocalProjectIds();
                   setAllChats(

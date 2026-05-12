@@ -36,6 +36,7 @@ import {
 type ChatSummary = {
   id: number;
   title: string;
+  chat_type?: "chatbot" | "agent";
 };
 
 type SessionUser = {
@@ -96,7 +97,7 @@ export default function ChatLayout({
     if (!token) return;
 
     setIsLoadingChats(true);
-    fetchWithAuth("/chats")
+    fetchWithAuth("/chats?type=chatbot")
       .then((data) => {
         setChats(data);
         setHasLoadedChats(true);
@@ -116,7 +117,7 @@ export default function ChatLayout({
     return () => window.removeEventListener("devmind-chats-refresh", loadChats);
   }, [loadChats]);
 
-  const regularChats = chats.filter((c) => !projectIds.has(c.id));
+  const regularChats = chats.filter((c) => c.chat_type !== "agent" && !projectIds.has(c.id));
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -130,7 +131,7 @@ export default function ChatLayout({
       setCreating(true);
       const data = await fetchWithAuth("/chats", {
         method: "POST",
-        body: JSON.stringify({ title: "New Chat Session" }),
+        body: JSON.stringify({ title: "New Chat Session", chat_type: "chatbot" }),
       });
       setChats([data, ...chats]);
       router.push(`/chat/${data.id}`);

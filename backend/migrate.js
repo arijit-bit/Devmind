@@ -52,6 +52,7 @@ const migrate = async () => {
       const chat = new Chat({
         user_id: userMap[c.user_id],
         title: c.title,
+        chat_type: 'chatbot',
         created_at: new Date(c.created_at) // SQLite stores as string usually (CURRENT_TIMESTAMP)
       });
       await chat.save();

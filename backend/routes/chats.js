@@ -16,10 +16,36 @@ const formatDoc = (doc) => {
   return obj;
 };
 
+const parseChatType = (value) => {
+  return value === 'agent' ? 'agent' : 'chatbot';
+};
+
+const buildChatFilter = (userId, chatType) => {
+  if (chatType === 'agent') {
+    return {
+      user_id: userId,
+      $or: [
+        { chat_type: 'agent' },
+        { is_project: true },
+      ],
+    };
+  }
+
+  return {
+    user_id: userId,
+    is_project: { $ne: true },
+    $or: [
+      { chat_type: 'chatbot' },
+      { chat_type: { $exists: false } },
+    ],
+  };
+};
+
 // Get all chats for a user
 router.get('/', async (req, res) => {
   try {
-    const chats = await Chat.find({ user_id: req.user.id }).sort({ created_at: -1 });
+    const chatType = parseChatType(req.query.type);
+    const chats = await Chat.find(buildChatFilter(req.user.id, chatType)).sort({ created_at: -1 });
     res.json(chats.map(formatDoc));
   } catch (error) {
     console.error(error);
@@ -30,14 +56,16 @@ router.get('/', async (req, res) => {
 // Create a new chat
 router.post('/', async (req, res) => {
   try {
-    const { title, is_project } = req.body;
+    const { title, is_project, chat_type } = req.body;
+    const resolvedChatType = parseChatType(chat_type);
     const chat = new Chat({
       user_id: req.user.id,
       title: title || 'New Chat',
-      is_project: !!is_project
+      is_project: !!is_project,
+      chat_type: resolvedChatType,
     });
     await chat.save();
-    res.status(201).json({ id: chat._id, title: chat.title, is_project: chat.is_project });
+    res.status(201).json({ id: chat._id, title: chat.title, is_project: chat.is_project, chat_type: chat.chat_type });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error creating chat' });
@@ -142,7 +170,7 @@ router.patch('/:id', async (req, res) => {
     );
     
     if (!chat) return res.status(404).json({ error: 'Chat not found' });
-    res.json({ id: chat._id, title: chat.title });
+    res.json({ id: chat._id, title: chat.title, chat_type: chat.chat_type, is_project: chat.is_project });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: 'Server error updating chat' });
