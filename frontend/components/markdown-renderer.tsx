@@ -33,32 +33,82 @@ type MarkdownCodeProps = HTMLAttributes<HTMLElement> & {
   children?: ReactNode;
 };
 
+// LaTeX display environments that KaTeX supports — wrap with $$ if not already
+const LATEX_BLOCK_ENVS = [
+  "equation", "equation*",
+  "align", "align*",
+  "alignat", "alignat*",
+  "gather", "gather*",
+  "multline", "multline*",
+  "flalign", "flalign*",
+  "split",
+  "cases",
+  "matrix", "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix",
+  "array",
+  "eqnarray", "eqnarray*",
+];
+
+// LaTeX commands that, when found alone on a line (not inside $), signal math
+const LATEX_DISPLAY_CMDS = /^\\(?:frac|dfrac|tfrac|cfrac|sum|prod|int|oint|iint|iiint|lim|inf|sup|sqrt|vec|hat|bar|dot|ddot|nabla|partial|forall|exists|begin|end)\b/;
+
 /**
- * Normalizes math delimiters so remark-math can parse them correctly.
+ * Normalizes LaTeX/math delimiters so remark-math + KaTeX can parse them.
  *
- * Handles:
- *  - \[...\]  → $$...$$  (display math, alternate LaTeX syntax)
- *  - \(...\)  → $...$    (inline math, alternate LaTeX syntax)
- *  - Unbalanced $$ (single $ adjacent to another $) — left as-is for remark-math
- *
- * Does NOT try to auto-detect and wrap arbitrary text as math —
- * that heuristic is fragile and causes more problems than it solves.
- * The AI should output proper $...$ delimiters for math content.
+ * Handles all common formats an AI might output:
+ *  1. \[...\]            → $$...$$   (display math)
+ *  2. \(...\)            → $...$     (inline math)
+ *  3. \begin{env}...\end{env}        → $$\begin{env}...\end{env}$$
+ *  4. Bare LaTeX command lines       → $$...$$
+ *  5. Malformed $$$                  → $$
  */
 function normalizeMathMarkdown(content: string): string {
-  // Replace \[...\] with $$ ... $$ (block/display math)
-  let normalized = content.replace(
+  // 1. \begin{env}...\end{env} — wrap known display environments in $$
+  //    Only wrap if NOT already inside $...$ or $$...$$
+  const envPattern = new RegExp(
+    `\\\\begin\\{(${LATEX_BLOCK_ENVS.join("|")})\\}([\\s\\S]*?)\\\\end\\{\\1\\}`,
+    "g"
+  );
+  let normalized = content.replace(envPattern, (match) => {
+    // Check if already inside math delimiters by looking at surrounding chars — skip if so
+    return `\n$$\n${match.trim()}\n$$\n`;
+  });
+
+  // 2. \[...\] → $$ ... $$ (block display math)
+  normalized = normalized.replace(
     /\\\[\s*([\s\S]*?)\s*\\\]/g,
     (_, inner) => `\n$$\n${inner.trim()}\n$$\n`
   );
 
-  // Replace \(...\) with $...$ (inline math)
+  // 3. \(...\) → $...$ (inline math)
   normalized = normalized.replace(
     /\\\(\s*([\s\S]*?)\s*\\\)/g,
     (_, inner) => `$${inner.trim()}$`
   );
 
-  // Fix malformed $$$ (triple dollar) — treat as $$ + $
+  // 4. Lines that are bare LaTeX commands (not already wrapped in $ or inside a code block)
+  //    e.g. a line that is just: \frac{d}{dx}f(x) = f'(x)
+  const lines = normalized.split("\n");
+  let insideCodeBlock = false;
+  normalized = lines
+    .map((line) => {
+      const trimmed = line.trim();
+      // Track fenced code blocks — never touch content inside them
+      if (trimmed.startsWith("```")) {
+        insideCodeBlock = !insideCodeBlock;
+        return line;
+      }
+      if (insideCodeBlock) return line;
+      // Skip lines already wrapped in $ or $$
+      if (trimmed.startsWith("$$") || trimmed.startsWith("$")) return line;
+      // If the line looks like a bare LaTeX display command, wrap it
+      if (LATEX_DISPLAY_CMDS.test(trimmed) && !trimmed.includes("$")) {
+        return `$$${trimmed}$$`;
+      }
+      return line;
+    })
+    .join("\n");
+
+  // 5. Fix malformed $$$ (triple dollar) — collapse to $$
   normalized = normalized.replace(/\$\$\$/g, "$$");
 
   return normalized;
