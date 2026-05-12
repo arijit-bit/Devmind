@@ -58,6 +58,7 @@ export default function ChatLayout({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editVal, setEditVal] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
+  const editContainerRef = useRef<HTMLDivElement>(null);
   const [creating, setCreating] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isLoadingChats, setIsLoadingChats] = useState(true);
@@ -189,6 +190,22 @@ export default function ChatLayout({
 
   const cancelEdit = () => setEditingId(null);
 
+  useEffect(() => {
+    if (editingId === null) return;
+
+    const handleOutsidePointer = (event: PointerEvent) => {
+      if (!editContainerRef.current) return;
+      if (!editContainerRef.current.contains(event.target as Node)) {
+        setEditingId(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsidePointer, true);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointer, true);
+    };
+  }, [editingId]);
+
   if (isCheckingAuth) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
@@ -267,7 +284,10 @@ export default function ChatLayout({
                       className={`group relative ${isMenuOpen ? "z-40" : "z-0"}`}
                     >
                       {isEditing ? (
-                        <div className="flex items-center gap-1 rounded-md border border-primary/40 bg-muted/30 p-1 pr-1">
+                        <div
+                          ref={editContainerRef}
+                          className="flex items-center gap-1 rounded-md border border-primary/40 bg-muted/30 p-1 pr-1"
+                        >
                           <input
                             ref={editInputRef}
                             value={editVal}
@@ -303,15 +323,20 @@ export default function ChatLayout({
                             <div
                               className={`flex cursor-pointer items-center gap-2 rounded-md p-2 pr-10 text-sm transition-colors ${
                                 isActive
-                                  ? "border border-primary/20 bg-primary/10 text-primary"
+                                  ? "border border-primary/30 bg-primary/12 text-primary shadow-[inset_0_0_0_1px_rgba(99,102,241,0.08)]"
                                   : "text-foreground/80 hover:bg-accent/50"
                               }`}
                             >
                               <MessageSquare
                                 size={13}
-                                className="shrink-0 text-muted-foreground"
+                                className={`shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`}
                               />
-                              <span className="truncate">{chat.title}</span>
+                              <span className={`truncate ${isActive ? "font-semibold" : ""}`}>{chat.title}</span>
+                              {isActive && (
+                                <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                                  Current
+                                </span>
+                              )}
                             </div>
                           </Link>
 
