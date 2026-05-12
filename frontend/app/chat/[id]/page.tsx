@@ -28,7 +28,8 @@ export default function ChatSessionPage() {
     { id: "gemini", name: "Gemini" },
     { id: "groq", name: "Groq" },
     { id: "openrouter", name: "OpenRouter" },
-    { id: "huggingface", name: "Hugging Face" }
+    { id: "huggingface", name: "Hugging Face" },
+    { id: "bedrock", name: "Bedrock" }
   ];
 
   useEffect(() => {

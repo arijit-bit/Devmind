@@ -76,12 +76,43 @@ const callRaiden = async (prompt) => {
     return data.generated_text;
 };
 
+const callBedrock = async (prompt) => {
+    const response = await fetch("https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.nova-micro-v1:0/converse", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${process.env.BEDROCK_API_KEY}`
+        },
+        body: JSON.stringify({
+            messages: [
+                {
+                    role: "user",
+                    content: [{ text: prompt }]
+                }
+            ]
+        })
+    });
+    if (!response.ok) throw new Error("Bedrock API returned " + response.status);
+    const data = await response.json();
+    const content = data?.output?.message?.content;
+    const text = Array.isArray(content)
+        ? content
+            .filter(item => typeof item?.text === "string")
+            .map(item => item.text)
+            .join("\n")
+            .trim()
+        : "";
+    if (!text) throw new Error("Empty Bedrock response");
+    return text;
+};
+
 const apis = [
     { name: "groq", fn: callGroq },
     { name: "openrouter", fn: callOpenRouter },
     { name: "huggingface", fn: callHuggingFace },
     { name: "raiden", fn: callRaiden },
-    { name: "gemini", fn: callGemini }
+    { name: "gemini", fn: callGemini },
+    { name: "bedrock", fn: callBedrock }
 ];
 
 let currentApiIndex = 0;
