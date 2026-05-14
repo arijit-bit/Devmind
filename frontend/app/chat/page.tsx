@@ -105,10 +105,10 @@ export default function ChatIndexPage() {
 
         <form
           onSubmit={handleSend}
-          className="relative mx-auto grid w-full grid-cols-[auto,minmax(0,1fr),auto] items-center overflow-hidden rounded-xl border border-border bg-card ring-1 ring-primary/5 transition-all duration-300 focus-within:ring-primary/40"
+          className="relative mx-auto flex w-full items-center overflow-hidden rounded-xl border border-border bg-card ring-1 ring-primary/5 transition-all duration-300 focus-within:ring-primary/40"
         >
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex h-full items-center justify-center border-0 bg-inherit px-4 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer">
+            <DropdownMenuTrigger className="h-auto border-0 bg-inherit py-4 pr-3 pl-4 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer">
               <MousePointerClick className="h-5 w-5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
@@ -128,7 +128,7 @@ export default function ChatIndexPage() {
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             placeholder={`Build me a modern dashboard... (Model: ${models.find((m) => m.id === selectedModel)?.name})`}
-            className="border-0 bg-transparent focus-visible:ring-0 shadow-none px-0 py-4 h-auto text-foreground resize-none text-base sm:text-sm text-center"
+            className="flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none px-2 py-4 h-auto text-foreground resize-none text-base sm:text-sm"
             autoFocus
           />
           <Button
