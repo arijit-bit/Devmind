@@ -24,9 +24,9 @@ export const metadata: Metadata = {
     "An intelligent engineering co-pilot with multi-agent code analysis. Built with Next.js 14, TypeScript, and Claude AI.",
   keywords: ["AI", "code review", "engineering assistant", "multi-agent", "DevMind"],
   icons: {
-    icon: "/icon.png",
-    shortcut: "/icon.png",
-    apple: "/icon.png",
+    icon: "/icon.svg",
+    shortcut: "/icon.svg",
+    apple: "/icon.svg",
   },
 };
 
