@@ -17,6 +17,11 @@ type ChatMessage = {
   usedModel?: string;
 };
 
+type ChatSummary = {
+  id: number;
+  title: string;
+};
+
 export default function ChatSessionPage() {
   const { id } = useParams();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -24,6 +29,7 @@ export default function ChatSessionPage() {
   const [loading, setLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
+  const [chatTitle, setChatTitle] = useState("New Chat");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [selectedModel, setSelectedModel] = useState("auto");
 
@@ -51,7 +57,21 @@ export default function ChatSessionPage() {
       .then((data) => setMessages(data))
       .catch((err) => toast.error("Error loading messages: " + err.message))
       .finally(() => setLoading(false));
+
+    fetchWithAuth("/chats")
+      .then((data: ChatSummary[]) => {
+        const currentChat = data.find((chat) => String(chat.id) === String(chatId));
+        setChatTitle(currentChat?.title || "New Chat");
+      })
+      .catch(() => setChatTitle("New Chat"));
   }, [chatId]);
+
+  useEffect(() => {
+    document.title = chatTitle ? `${chatTitle} | DevMind` : "DevMind";
+    return () => {
+      document.title = "DevMind";
+    };
+  }, [chatTitle]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -88,6 +108,7 @@ export default function ChatSessionPage() {
           method: "PATCH",
           body: JSON.stringify({ title }),
         });
+        setChatTitle(title);
         window.dispatchEvent(new CustomEvent("devmind-chats-refresh"));
       } catch {}
     }
