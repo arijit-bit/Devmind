@@ -10,9 +10,16 @@ import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
+type ChatMessage = {
+  id: number;
+  role: "user" | "ai";
+  content: string;
+  usedModel?: string;
+};
+
 export default function ChatSessionPage() {
   const { id } = useParams();
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputVal, setInputVal] = useState("");
   const [loading, setLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -90,10 +97,11 @@ export default function ChatSessionPage() {
         method: "POST",
         body: JSON.stringify({ content: userMessage, selectedModel }),
       });
-      const aiResponse = newDocs.find((m: any) => m.role === "ai");
+      const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
       if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
-    } catch (err: any) {
-      toast.error("Error sending message: " + err.message);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      toast.error("Error sending message: " + message);
       setMessages((prev) => prev.filter((m) => m.content !== userMessage));
     } finally {
       setIsSending(false);
@@ -199,7 +207,7 @@ export default function ChatSessionPage() {
             className={`flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-3 sm:py-4 h-auto text-base sm:text-sm ${!isEmpty && "pl-[12px] sm:pl-[15px]"}`}
             autoFocus
           />
-          <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-8 w-8 sm:h-10 sm:w-10 rounded-xl bg-primary text-primary-foreground cursor-pointer shrink-0">
+          <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-primary text-primary-foreground cursor-pointer shrink-0">
             <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </Button>
         </form>
