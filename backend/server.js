@@ -11,12 +11,13 @@ const PORT = process.env.PORT;
 if (!PORT) throw new Error("PORT environment variable must be set.");
 
 const allowedOrigins = new Set([
-  process.env.FRONTEND_URL,
-]);
+  process.env.FRONTEND_URL ? process.env.FRONTEND_URL.replace(/\/$/, '') : undefined,
+  'http://localhost:3002'
+].filter(Boolean));
 
 const allowedOriginPatterns = [
   /^https:\/\/devmind(?:-[a-z0-9-]+)?\.vercel\.app$/,
-  /^https:\/\/localhost:3002$/,
+  /^https?:\/\/localhost:300[0-9]$/,
 ];
 
 const isAllowedOrigin = (origin) => {
