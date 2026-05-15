@@ -166,7 +166,7 @@ export default function LoginPage() {
         {/* Content over canvas */}
         <div className="relative z-10 flex flex-col justify-between h-full p-10 xl:p-14">
           {/* Logo */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 mb-12">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-600/30 ring-1 ring-violet-500/40 backdrop-blur">
               <svg className="h-5 w-5 text-violet-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -177,7 +177,7 @@ export default function LoginPage() {
 
           {/* Hero copy */}
           <div className="space-y-6 max-w-md">
-            <div className="inline-flex items-center gap-2 rounded-full border border-violet-500/25 bg-violet-500/10 px-3 py-1 backdrop-blur">
+            <div className="inline-flex items-center gap-2 rounded-lg border border-violet-500/25 bg-violet-500/10 px-3 py-1 backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-pulse shadow-[0_0_8px_rgba(167,139,250,0.9)]" />
               <span className="text-[11px] font-semibold tracking-[0.18em] text-violet-300 uppercase">AI Agent Platform</span>
             </div>
