@@ -11,9 +11,7 @@ const PORT = process.env.PORT;
 if (!PORT) throw new Error("PORT environment variable must be set.");
 
 const allowedOrigins = new Set([
-  process.env.FRONTEND_URL || 'http://localhost:3002',
-  'http://localhost:3002',
-  'https://devmind-omega.vercel.app',
+  process.env.FRONTEND_URL,
 ]);
 
 const allowedOriginPatterns = [
