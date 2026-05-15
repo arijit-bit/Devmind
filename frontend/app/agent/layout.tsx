@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { fetchWithAuth } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import {
   Bot,
@@ -169,6 +170,12 @@ function AgentLayoutInner({
     setProjectToDelete(null);
     try {
       await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" });
+      
+      // Also delete the associated Virtual File System from Supabase storage
+      await supabase.storage.from("projects").remove([`${chatId}.json`]).catch(err => {
+        console.warn("Failed to delete project state from Supabase:", err);
+      });
+
       removeLocalProjectId(chatId);
       setAllChats((prev) => prev.filter((c) => c.id !== chatId));
       if (String(chatId) === currentChatIdFromUrl) router.push("/agent");

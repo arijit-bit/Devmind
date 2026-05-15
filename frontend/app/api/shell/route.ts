@@ -88,6 +88,17 @@ export async function POST(request: Request): Promise<Response> {
 
   const stream = new ReadableStream({
     start(controller) {
+      // Auto-kill any existing processes to prevent port conflicts (e.g., leaving 3000, 3001 open)
+      for (const [pid, oldProc] of runningProcesses.entries()) {
+        console.log(`[SHELL] 🛑 Auto-killing previous process PID: ${pid} before starting new command`);
+        if (process.platform === "win32") {
+          spawn("taskkill", ["/pid", String(pid), "/f", "/t"]);
+        } else {
+          try { process.kill(-pid, "SIGTERM"); } catch { try { process.kill(pid, "SIGTERM"); } catch {} }
+        }
+        runningProcesses.delete(pid);
+      }
+
       const proc = spawn(command, {
         shell: true,
         cwd,

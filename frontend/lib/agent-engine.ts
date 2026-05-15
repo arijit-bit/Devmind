@@ -122,7 +122,19 @@ export function applyActionsToVFS(
   for (const action of actions) {
     if (!action.path) continue;
     if (action.type === "create_file" || action.type === "edit_file") {
-      next[action.path] = action.content ?? "";
+      let content = action.content ?? "";
+      
+      // Robust markdown fence stripping (skip for .md files where fences are expected)
+      if (!action.path.endsWith(".md")) {
+        const blockMatch = content.match(/```[^\n]*\n([\s\S]*?)\n```/);
+        if (blockMatch) {
+          content = blockMatch[1];
+        } else {
+          content = content.replace(/^\s*```[^\n]*\n?/, "").replace(/\n?\s*```\s*$/, "");
+        }
+      }
+      
+      next[action.path] = content;
     } else if (action.type === "delete_file") {
       delete next[action.path];
     }

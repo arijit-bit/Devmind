@@ -80,8 +80,12 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
           activeFile: firstFile,
           agentLog: initialLog
         };
-        const file = new File([JSON.stringify(stateToSave)], `${chatId}.json`, { type: 'application/json' });
-        const { error } = await supabase.storage.from("projects").upload(`${chatId}.json`, file, { upsert: true });
+        const blob = new Blob([JSON.stringify(stateToSave)], { type: 'application/json' });
+        const { error } = await supabase.storage.from("projects").upload(
+          `${chatId}.json`, 
+          blob, 
+          { upsert: true }
+        );
         if (error) throw error;
         console.log("[AGENT INIT] State saved to Supabase successfully.");
       } catch (e) {
@@ -146,8 +150,12 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
             activeFile: firstFile,
             agentLog: initialLog
           };
-          const file = new File([JSON.stringify(stateToSave)], `${chatId}.json`, { type: 'application/json' });
-          const { error } = await supabase.storage.from("projects").upload(`${chatId}.json`, file, { upsert: true });
+          const blob = new Blob([JSON.stringify(stateToSave)], { type: 'application/json' });
+          const { error } = await supabase.storage.from("projects").upload(
+            `${chatId}.json`, 
+            blob, 
+            { upsert: true }
+          );
           if (error) throw error;
           console.log("[AGENT INIT] State saved to Supabase successfully.");
         } catch (storageErr: any) {

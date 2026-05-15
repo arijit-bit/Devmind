@@ -7,7 +7,8 @@ const callGroq = async (prompt) => {
         },
         body: JSON.stringify({
             model: "llama-3.1-8b-instant",
-            messages: [{ role: "user", content: prompt }]
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: 4096
         })
     });
     if (!response.ok) throw new Error("Groq API returned " + response.status);
@@ -24,7 +25,8 @@ const callOpenRouter = async (prompt) => {
         },
         body: JSON.stringify({
             model: "openai/gpt-3.5-turbo",
-            messages: [{ role: "user", content: prompt }]
+            messages: [{ role: "user", content: prompt }],
+            max_tokens: 4096
         })
     });
     if (!response.ok) throw new Error("OpenRouter API returned " + response.status);
@@ -42,7 +44,7 @@ const callHuggingFace = async (prompt) => {
         body: JSON.stringify({
             model: "meta-llama/Meta-Llama-3-8B-Instruct",
             messages: [{ role: "user", content: prompt }],
-            max_tokens: 2048
+            max_tokens: 4096
         })
     });
     if (!response.ok) throw new Error("HuggingFace API returned " + response.status);
@@ -111,12 +113,12 @@ const callBedrock = async (prompt) => {
 };
 
 const apis = [
-    { name: "groq", fn: callGroq },
-    { name: "openrouter", fn: callOpenRouter },
-    { name: "huggingface", fn: callHuggingFace },
     { name: "raiden", fn: callRaiden },
+    { name: "bedrock", fn: callBedrock },
     { name: "gemini", fn: callGemini },
-    { name: "bedrock", fn: callBedrock }
+    { name: "openrouter", fn: callOpenRouter },
+    { name: "groq", fn: callGroq },
+    { name: "huggingface", fn: callHuggingFace }
 ];
 
 let currentApiIndex = 0;

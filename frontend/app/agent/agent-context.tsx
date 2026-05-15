@@ -70,7 +70,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
   const [projectContext, setProjectContext] = useState<ProjectContext | null>(null);
 
   const pathname = usePathname();
-  const currentChatId = pathname?.match(/\/agent\/chat\/(\d+)/)?.[1] || null;
+  const currentChatId = pathname?.match(/\/agent\/chat\/([a-zA-Z0-9_-]+)/)?.[1] || null;
   const initializedRef = useRef(false);
 
   // Load state when chat ID changes
@@ -98,7 +98,18 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
         
         if (data) {
           const stored = await data.text();
-          const parsed = JSON.parse(stored);
+          console.log(`[CONTEXT] Downloaded raw text length:`, stored.length);
+          console.log(`[CONTEXT] Raw text preview:`, stored.substring(0, 100));
+          
+          let parsed;
+          try {
+            parsed = JSON.parse(stored);
+            console.log(`[CONTEXT] Parsed object keys:`, Object.keys(parsed));
+          } catch (e) {
+            console.error(`[CONTEXT] Failed to parse JSON from Supabase:`, e);
+            parsed = {};
+          }
+
           setProjectName(parsed.projectName || "Untitled Project");
           setProjectMode(parsed.projectMode || null);
           setVfs(parsed.vfs || {});
@@ -127,13 +138,13 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (err) {
         console.error("[CONTEXT] ❌ Failed to restore project state from Supabase:", err);
+      } finally {
+        // ONLY enable auto-save AFTER we have finished loading the initial state
+        setTimeout(() => { initializedRef.current = true; }, 50);
       }
     };
 
     fetchState();
-
-    // Allow auto-save after this render cycle completes (after React batches state updates)
-    setTimeout(() => { initializedRef.current = true; }, 50);
 
     return () => { initializedRef.current = false; };
   }, [currentChatId]);
@@ -152,8 +163,12 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
           activeFile,
           agentLog
         };
-        const file = new File([JSON.stringify(stateToSave)], `${currentChatId}.json`, { type: 'application/json' });
-        await supabase.storage.from("projects").upload(`${currentChatId}.json`, file, { upsert: true });
+        const blob = new Blob([JSON.stringify(stateToSave)], { type: 'application/json' });
+        await supabase.storage.from("projects").upload(
+          `${currentChatId}.json`, 
+          blob, 
+          { upsert: true }
+        );
       } catch (err) {
         console.error("[CONTEXT] ❌ Failed to save project state to Supabase:", err);
       }
