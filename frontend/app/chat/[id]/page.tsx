@@ -31,6 +31,7 @@ export default function ChatSessionPage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [chatTitle, setChatTitle] = useState("New Chat");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const prevMessagesLengthRef = useRef(0);
   const [selectedModel, setSelectedModel] = useState("auto");
 
   const chatId = Array.isArray(id) ? id[0] : id;
@@ -74,7 +75,15 @@ export default function ChatSessionPage() {
   }, [chatTitle]);
 
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    if (scrollRef.current) {
+      const isInitialLoad = prevMessagesLengthRef.current === 0 && messages.length > 0;
+      const isUserMessage = messages.length > 0 && messages[messages.length - 1].role === "user";
+      
+      if (isInitialLoad || isUserMessage) {
+        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }
+      prevMessagesLengthRef.current = messages.length;
+    }
   }, [messages]);
 
   const sendMessage = async (e?: React.FormEvent) => {

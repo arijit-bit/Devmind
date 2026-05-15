@@ -20,6 +20,7 @@ export default function AgentChatPage() {
   const [agentRunning, setAgentRunning] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const prevMessagesLengthRef = useRef(0);
 
   const { vfs, applyActions, addLogEntry, addConversationTurn, conversationHistory, projectName, projectMode, setProjectMode, projectContext, generateAndSaveContext } = useAgent();
 
@@ -35,7 +36,15 @@ export default function AgentChatPage() {
   }, [chatId, projectMode, setProjectMode]);
 
   useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    if (scrollRef.current) {
+      const isInitialLoad = prevMessagesLengthRef.current === 0 && messages.length > 0;
+      const isUserMessage = messages.length > 0 && messages[messages.length - 1].role === "user";
+      
+      if (isInitialLoad || isUserMessage) {
+        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }
+      prevMessagesLengthRef.current = messages.length;
+    }
   }, [messages]);
 
   const sendMessage = async (e?: React.FormEvent) => {
