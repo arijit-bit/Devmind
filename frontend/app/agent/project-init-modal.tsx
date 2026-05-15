@@ -41,7 +41,11 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
   if (projectMode !== null || pathname !== "/agent") return null;
 
   const handleStartFromScratch = async () => {
-    if (!nameInput.trim()) return;
+    console.log("[AGENT INIT] Starting handleStartFromScratch with name:", nameInput, "type:", selectedType);
+    if (!nameInput.trim()) {
+      console.log("[AGENT INIT] nameInput is empty, aborting");
+      return;
+    }
     setStep("loading");
     setLoadingMsg("Generating project scaffold...");
     const name = nameInput.trim();
@@ -49,19 +53,25 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
     // Create a backend chat record for this project
     let chatId: number | null = null;
     try {
+      console.log("[AGENT INIT] Creating chat record via POST /chats...");
       const data = await fetchWithAuth("/chats", {
         method: "POST",
         body: JSON.stringify({ title: name, is_project: true, chat_type: "agent" }),
       });
       chatId = data.id;
-    } catch {}
+      console.log("[AGENT INIT] Chat record created successfully, id:", chatId);
+    } catch (err) {
+      console.error("[AGENT INIT] Failed to create backend chat:", err);
+    }
 
+    console.log("[AGENT INIT] Getting starter VFS...");
     const vfs = getStarterVFS(name, selectedType);
     const firstFile = Object.keys(vfs).find((k) => k.endsWith(".tsx") || k.endsWith(".ts")) ?? Object.keys(vfs)[0] ?? null;
     const initialLog: Array<{ type: "system"; text: string }> = [{ type: "system", text: `✦ "${name}" initialized (${selectedType}) — ${Object.keys(vfs).length} files` }];
 
     if (chatId) {
       try {
+        console.log(`[AGENT INIT] Saving initial state to localStorage for chat ${chatId}...`);
         localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
           projectName: name,
           projectMode: "scratch",
@@ -69,11 +79,15 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
           activeFile: firstFile,
           agentLog: initialLog
         }));
+        console.log("[AGENT INIT] State saved to localStorage successfully.");
       } catch (e) {
-        console.error("Failed to save scratch project:", e);
+        console.error("[AGENT INIT] Failed to save scratch project to localStorage:", e);
       }
+    } else {
+      console.warn("[AGENT INIT] No chatId available, skipping localStorage save.");
     }
 
+    console.log("[AGENT INIT] Setting context states...");
     setProjectName(name);
     setVfs(vfs);
     setActiveFile(firstFile);
@@ -81,31 +95,46 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
     setProjectMode("scratch");
 
     // Context is generated lazily on first agent request — not here
-    if (chatId) onProjectCreated(chatId);
+    if (chatId) {
+      console.log(`[AGENT INIT] Triggering onProjectCreated callback with chatId: ${chatId}`);
+      onProjectCreated(chatId);
+    } else {
+      console.error("[AGENT INIT] Aborting onProjectCreated callback, no chatId!");
+    }
   };
 
   const handleOpenExisting = async () => {
+    console.log("[AGENT INIT] Starting handleOpenExisting...");
     try {
+      console.log("[AGENT INIT] Requesting directory picker...");
       const dirHandle = await (window as any).showDirectoryPicker({ mode: "read" });
+      console.log("[AGENT INIT] Directory selected:", dirHandle.name);
       setStep("loading");
       setLoadingMsg(`Reading "${dirHandle.name}"...`);
 
       let chatId: number | null = null;
       try {
+        console.log("[AGENT INIT] Creating chat record via POST /chats...");
         const data = await fetchWithAuth("/chats", {
           method: "POST",
           body: JSON.stringify({ title: dirHandle.name, is_project: true, chat_type: "agent" }),
         });
         chatId = data.id;
-      } catch {}
+        console.log("[AGENT INIT] Chat record created successfully, id:", chatId);
+      } catch (err) {
+        console.error("[AGENT INIT] Failed to create backend chat:", err);
+      }
 
+      console.log("[AGENT INIT] Reading directory into VFS...");
       const vfs = await readDirectoryToVFS(dirHandle);
       const fileCount = Object.keys(vfs).length;
+      console.log(`[AGENT INIT] VFS generated with ${fileCount} files.`);
       const firstFile = Object.keys(vfs)[0] ?? null;
       const initialLog: Array<{ type: "system"; text: string }> = [{ type: "system", text: `✦ Opened "${dirHandle.name}" — ${fileCount} files` }];
 
       if (chatId) {
         try {
+          console.log(`[AGENT INIT] Saving initial state to localStorage for chat ${chatId}...`);
           localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
             projectName: dirHandle.name,
             projectMode: "existing",
@@ -113,18 +142,26 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
             activeFile: firstFile,
             agentLog: initialLog
           }));
+          console.log("[AGENT INIT] State saved to localStorage successfully.");
         } catch (storageErr: any) {
+          console.error("[AGENT INIT] Failed to save existing project to localStorage:", storageErr);
           if (storageErr?.name === "QuotaExceededError" || storageErr?.message?.toLowerCase().includes("quota")) {
             alert("Project is too large to save in local storage (5MB limit). Please try a smaller folder.");
           } else {
             alert("Failed to save project state locally.");
           }
-          if (chatId) await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" }).catch(() => {});
+          if (chatId) {
+            console.log(`[AGENT INIT] Reverting: Deleting chat ${chatId}...`);
+            await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" }).catch(() => {});
+          }
           setStep("choose");
           return;
         }
+      } else {
+        console.warn("[AGENT INIT] No chatId available, skipping localStorage save.");
       }
 
+      console.log("[AGENT INIT] Setting context states...");
       setProjectName(dirHandle.name);
       setVfs(vfs);
       setActiveFile(firstFile);
@@ -132,8 +169,14 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
       setProjectMode("existing");
 
       // Context is generated lazily on first agent request — not here
-      if (chatId) onProjectCreated(chatId);
+      if (chatId) {
+        console.log(`[AGENT INIT] Triggering onProjectCreated callback with chatId: ${chatId}`);
+        onProjectCreated(chatId);
+      } else {
+        console.error("[AGENT INIT] Aborting onProjectCreated callback, no chatId!");
+      }
     } catch (err: any) {
+      console.error("[AGENT INIT] Error in handleOpenExisting:", err);
       if (err?.name !== "AbortError") alert("Could not open folder. Use Chrome or Edge.");
       setStep("choose");
     }
