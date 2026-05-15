@@ -4,14 +4,14 @@ DevMind is a full-stack AI-assisted developer platform with:
 
 - A Next.js frontend (chat UI + multi-agent analyzer)
 - An Express backend (auth + persistent chat history)
-- SQLite storage via better-sqlite3
+- MongoDB storage via Mongoose
 - Raiden AI API integration
 
 ## Monorepo Structure
 
 ```text
 Devmind_fs_project/
-	backend/   # Express API, auth, SQLite persistence
+	backend/   # Express API, auth, MongoDB persistence
 	frontend/  # Next.js App Router UI and AI endpoints
 ```
 
@@ -19,7 +19,7 @@ Devmind_fs_project/
 
 - Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui
 - Backend: Node.js, Express 5, JWT auth, bcrypt
-- Database: SQLite (better-sqlite3)
+- Database: MongoDB (Mongoose)
 - AI: Raiden API
 
 ## Features
@@ -138,11 +138,9 @@ Authorization: Bearer <jwt_token>
 
 ## Database
 
-SQLite database file is created automatically at:
+The backend stores application data in MongoDB via Mongoose.
 
-- `backend/devminds.db`
-
-Tables initialized on server startup:
+Collections used by the app include:
 
 - `users`
 - `chats`
@@ -159,7 +157,7 @@ Tables initialized on server startup:
 ## Troubleshooting
 
 - Backend crashes on startup:
-	- Ensure `backend/.env` contains valid `PORT` and `JWT_SECRET`.
+	- Ensure `backend/.env` contains valid `PORT`, `JWT_SECRET`, and `MONGO_URI`.
 - Chat requests fail with auth errors:
 	- Ensure token is present in browser localStorage and being sent in `Authorization` header.
 - AI responses fail:
