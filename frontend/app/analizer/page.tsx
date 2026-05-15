@@ -129,7 +129,6 @@ export default function AgentsPage() {
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [agents, setAgents] = useState<AgentResult[]>([]);
     const [error, setError] = useState<string | null>(null);
-    const [dsaError, setDsaError] = useState<string | null>(null);
     const [totalDuration, setTotalDuration] = useState<number | null>(null);
     const [progress, setProgress] = useState(0);
     const [history, setHistory] = useState<HistoryRecord[]>([]);
@@ -236,7 +235,6 @@ export default function AgentsPage() {
         }
 
         setError(null);
-        setDsaError(null);
         setIsAnalyzing(true);
         justAnalyzed.current = true;
         setProgress(5);
@@ -266,12 +264,6 @@ export default function AgentsPage() {
 
             if (!response.ok) {
                 const errData = await response.json().catch(() => ({ error: "Analysis failed" }));
-                // Special handling for DSA-only restriction
-                if (response.status === 422 && errData.code === "NOT_DSA_CODE") {
-                    setDsaError(errData.message || "Only DSA and SQL code is supported.");
-                    setAgents([]);
-                    return;
-                }
                 throw new Error(errData.error || `Server error: ${response.status}`);
             }
 
@@ -593,17 +585,6 @@ export default function AgentsPage() {
                     </Alert>
                 )}
 
-                {/* ─── DSA-only restriction alert ─── */}
-                {dsaError && (
-                    <Alert className="mb-6 border-yellow-500/50 bg-yellow-500/10 text-yellow-700 dark:text-yellow-400">
-                        <AlertCircle className="h-4 w-4 text-yellow-500" />
-                        <AlertTitle className="text-yellow-600 dark:text-yellow-400">DSA / SQL Code Only</AlertTitle>
-                        <AlertDescription className="whitespace-pre-line text-yellow-700/90 dark:text-yellow-400/90 text-sm mt-1">
-                            {dsaError}
-                        </AlertDescription>
-                    </Alert>
-                )}
-
                 <div className="grid gap-6 lg:grid-cols-5">
                     {/* ─── Code Input Panel (Left) ─── */}
                     <div className="flex min-w-0 flex-col max-h-[600px] lg:col-span-2 lg:sticky lg:top-6 lg:max-h-[calc(100vh-140px)]">
@@ -636,7 +617,7 @@ export default function AgentsPage() {
                                     id="code-input"
                                     value={code}
                                     onChange={(e) => setCode(e.target.value)}
-                                    placeholder={`// DSA / SQL only\n// e.g. sorting algorithms, trees, graphs, SQL queries\nfunction fibonacci(n) {\n  if (n <= 1) return n;\n  return fibonacci(n-1) + fibonacci(n-2);\n}`}
+                                    placeholder={`// Paste any code here\n// JavaScript, TypeScript, Python, Java, SQL, React, APIs, etc.\nfunction greet(name) {\n  return \`Hello, ${name}\`;\n}`}
                                     className="resize-none flex-1 font-mono text-sm overflow-y-auto [field-sizing:fixed]"
                                     disabled={isAnalyzing}
                                     aria-label="Code input for analysis"
