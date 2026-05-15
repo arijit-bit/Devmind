@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useAgent } from "./agent-context";
 import { getStarterVFS, readDirectoryToVFS } from "@/lib/agent-engine";
 import { fetchWithAuth } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 import { usePathname } from "next/navigation";
 
 type Step = "choose" | "scratch_form" | "loading";
@@ -71,17 +72,20 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
 
     if (chatId) {
       try {
-        console.log(`[AGENT INIT] Saving initial state to localStorage for chat ${chatId}...`);
-        localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
+        console.log(`[AGENT INIT] Saving initial state to Supabase for chat ${chatId}...`);
+        const stateToSave = {
           projectName: name,
           projectMode: "scratch",
           vfs,
           activeFile: firstFile,
           agentLog: initialLog
-        }));
-        console.log("[AGENT INIT] State saved to localStorage successfully.");
+        };
+        const file = new File([JSON.stringify(stateToSave)], `${chatId}.json`, { type: 'application/json' });
+        const { error } = await supabase.storage.from("projects").upload(`${chatId}.json`, file, { upsert: true });
+        if (error) throw error;
+        console.log("[AGENT INIT] State saved to Supabase successfully.");
       } catch (e) {
-        console.error("[AGENT INIT] Failed to save scratch project to localStorage:", e);
+        console.error("[AGENT INIT] Failed to save scratch project to Supabase:", e);
       }
     } else {
       console.warn("[AGENT INIT] No chatId available, skipping localStorage save.");
@@ -134,22 +138,21 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
 
       if (chatId) {
         try {
-          console.log(`[AGENT INIT] Saving initial state to localStorage for chat ${chatId}...`);
-          localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
+          console.log(`[AGENT INIT] Saving initial state to Supabase for chat ${chatId}...`);
+          const stateToSave = {
             projectName: dirHandle.name,
             projectMode: "existing",
             vfs,
             activeFile: firstFile,
             agentLog: initialLog
-          }));
-          console.log("[AGENT INIT] State saved to localStorage successfully.");
+          };
+          const file = new File([JSON.stringify(stateToSave)], `${chatId}.json`, { type: 'application/json' });
+          const { error } = await supabase.storage.from("projects").upload(`${chatId}.json`, file, { upsert: true });
+          if (error) throw error;
+          console.log("[AGENT INIT] State saved to Supabase successfully.");
         } catch (storageErr: any) {
-          console.error("[AGENT INIT] Failed to save existing project to localStorage:", storageErr);
-          if (storageErr?.name === "QuotaExceededError" || storageErr?.message?.toLowerCase().includes("quota")) {
-            alert("Project is too large to save in local storage (5MB limit). Please try a smaller folder.");
-          } else {
-            alert("Failed to save project state locally.");
-          }
+          console.error("[AGENT INIT] Failed to save existing project to Supabase:", storageErr);
+          alert("Failed to save project state to Supabase.");
           if (chatId) {
             console.log(`[AGENT INIT] Reverting: Deleting chat ${chatId}...`);
             await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" }).catch(() => {});

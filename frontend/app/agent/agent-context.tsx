@@ -16,6 +16,7 @@ import {
   loadProjectContext,
   clearProjectContext,
 } from "@/lib/project-context";
+import { supabase } from "@/lib/supabase";
 
 type ProjectMode = "scratch" | "existing" | null;
 
@@ -91,39 +92,45 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
 
     console.log(`[CONTEXT] 🔄 Chat ID changed to ${currentChatId} — loading saved state...`);
 
-    try {
-      const stored = localStorage.getItem(`devmind_agent_state_${currentChatId}`);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        setProjectName(parsed.projectName || "Untitled Project");
-        setProjectMode(parsed.projectMode || null);
-        setVfs(parsed.vfs || {});
-        setActiveFile(parsed.activeFile || null);
-        setAgentLog(parsed.agentLog || []);
-        console.log(`[CONTEXT] ✅ Project state restored: "${parsed.projectName}" (${Object.keys(parsed.vfs || {}).length} files)`);
+    const fetchState = async () => {
+      try {
+        const { data, error } = await supabase.storage.from("projects").download(`${currentChatId}.json`);
+        
+        if (data) {
+          const stored = await data.text();
+          const parsed = JSON.parse(stored);
+          setProjectName(parsed.projectName || "Untitled Project");
+          setProjectMode(parsed.projectMode || null);
+          setVfs(parsed.vfs || {});
+          setActiveFile(parsed.activeFile || null);
+          setAgentLog(parsed.agentLog || []);
+          console.log(`[CONTEXT] ✅ Project state restored from Supabase: "${parsed.projectName}" (${Object.keys(parsed.vfs || {}).length} files)`);
 
-        // Load cached context if it exists; otherwise leave null — agent will generate on first request
-        const cachedContext = loadProjectContext(currentChatId);
-        if (cachedContext) {
-          setProjectContext(cachedContext);
-          console.log(`[CONTEXT] ✅ Cached context loaded for "${parsed.projectName}"`);
+          // Load cached context if it exists; otherwise leave null — agent will generate on first request
+          const cachedContext = loadProjectContext(currentChatId);
+          if (cachedContext) {
+            setProjectContext(cachedContext);
+            console.log(`[CONTEXT] ✅ Cached context loaded for "${parsed.projectName}"`);
+          } else {
+            setProjectContext(null);
+            console.log(`[CONTEXT] ℹ️ No cached context — will generate on first agent request`);
+          }
         } else {
+          // Reset if no saved state but keep 'scratch' mode so workspace renders
+          setProjectMode("scratch");
+          setVfs({});
+          setActiveFile(null);
+          setAgentLog([]);
+          setProjectName("Untitled Project");
           setProjectContext(null);
-          console.log(`[CONTEXT] ℹ️ No cached context — will generate on first agent request`);
+          console.log(`[CONTEXT] ℹ️  No saved state in Supabase for chatId ${currentChatId} — starting fresh`);
         }
-      } else {
-        // Reset if no saved state but keep 'scratch' mode so workspace renders
-        setProjectMode("scratch");
-        setVfs({});
-        setActiveFile(null);
-        setAgentLog([]);
-        setProjectName("Untitled Project");
-        setProjectContext(null);
-        console.log(`[CONTEXT] ℹ️  No saved state for chatId ${currentChatId} — starting fresh`);
+      } catch (err) {
+        console.error("[CONTEXT] ❌ Failed to restore project state from Supabase:", err);
       }
-    } catch (err) {
-      console.error("[CONTEXT] ❌ Failed to restore project state:", err);
-    }
+    };
+
+    fetchState();
 
     // Allow auto-save after this render cycle completes (after React batches state updates)
     setTimeout(() => { initializedRef.current = true; }, 50);
@@ -135,16 +142,24 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!initializedRef.current || !currentChatId) return;
 
-    try {
-      const stateToSave = {
-        projectName,
-        projectMode,
-        vfs,
-        activeFile,
-        agentLog
-      };
-      localStorage.setItem(`devmind_agent_state_${currentChatId}`, JSON.stringify(stateToSave));
-    } catch {}
+    // Debounce the save to Supabase to prevent excessive uploads
+    const timeoutId = setTimeout(async () => {
+      try {
+        const stateToSave = {
+          projectName,
+          projectMode,
+          vfs,
+          activeFile,
+          agentLog
+        };
+        const file = new File([JSON.stringify(stateToSave)], `${currentChatId}.json`, { type: 'application/json' });
+        await supabase.storage.from("projects").upload(`${currentChatId}.json`, file, { upsert: true });
+      } catch (err) {
+        console.error("[CONTEXT] ❌ Failed to save project state to Supabase:", err);
+      }
+    }, 2000);
+
+    return () => clearTimeout(timeoutId);
   }, [currentChatId, projectName, projectMode, vfs, activeFile, agentLog]);
 
   const applyActions = useCallback((actions: AgentAction[]) => {
