@@ -114,9 +114,9 @@ const callBedrock = async (prompt) => {
 
 const apis = [
     { name: "raiden", fn: callRaiden },
-    { name: "bedrock", fn: callBedrock },
-    { name: "gemini", fn: callGemini },
     { name: "openrouter", fn: callOpenRouter },
+    { name: "gemini", fn: callGemini },
+    { name: "bedrock", fn: callBedrock },
     { name: "groq", fn: callGroq },
     { name: "huggingface", fn: callHuggingFace }
 ];
