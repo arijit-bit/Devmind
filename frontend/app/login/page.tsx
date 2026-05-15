@@ -147,8 +147,8 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="h-[100dvh] w-screen overflow-auto bg-[#05071a] font-sans antialiased">
-      <div className="flex min-h-[760px] min-w-[1180px]">
+    <main className="min-h-[100dvh] w-full overflow-x-hidden overflow-y-auto bg-[#05071a] font-sans antialiased flex flex-col">
+      <div className="flex flex-1 w-full min-h-[100dvh]">
       {/* ── LEFT: Neural Network Panel ── */}
       <div className="relative hidden flex-col justify-between overflow-hidden lg:flex lg:w-[52%] xl:w-[58%]">
         {/* Deep navy gradient base */}
@@ -255,7 +255,7 @@ export default function LoginPage() {
       </div>
 
       {/* ── RIGHT: Login Form ── */}
-      <div className="relative flex min-h-[760px] min-w-[420px] flex-1 flex-col items-center justify-center overflow-hidden bg-white px-5 py-8 sm:px-8 sm:py-10 lg:px-14 xl:px-20">
+      <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-white px-5 py-8 sm:px-8 sm:py-10 lg:px-14 xl:px-20">
         {/* Subtle top-left blob for depth */}
         <div className="pointer-events-none absolute left-0 top-0 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-violet-100/60 blur-[80px]" />
         <div className="pointer-events-none absolute bottom-0 right-0 h-64 w-64 translate-x-1/3 translate-y-1/3 rounded-full bg-blue-100/50 blur-[80px]" />

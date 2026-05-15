@@ -16,6 +16,7 @@ const allowedOrigins = new Set([
 
 const allowedOriginPatterns = [
   /^https:\/\/devmind(?:-[a-z0-9-]+)?\.vercel\.app$/,
+  /^https:\/\/localhost:3002$/,
 ];
 
 const isAllowedOrigin = (origin) => {
