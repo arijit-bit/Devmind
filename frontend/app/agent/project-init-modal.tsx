@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Sparkles, FolderOpen, ArrowRight, Hammer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,14 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
   const [loadingMsg, setLoadingMsg] = useState("Initializing...");
   const pathname = usePathname();
 
+  useEffect(() => {
+    if (projectMode !== null || pathname !== "/agent") {
+      setStep("choose");
+      setNameInput("");
+      setLoadingMsg("Initializing...");
+    }
+  }, [projectMode, pathname]);
+
   if (projectMode !== null || pathname !== "/agent") return null;
 
   const handleStartFromScratch = async () => {
@@ -53,13 +61,17 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
     const initialLog: Array<{ type: "system"; text: string }> = [{ type: "system", text: `✦ "${name}" initialized (${selectedType}) — ${Object.keys(vfs).length} files` }];
 
     if (chatId) {
-      localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
-        projectName: name,
-        projectMode: "scratch",
-        vfs,
-        activeFile: firstFile,
-        agentLog: initialLog
-      }));
+      try {
+        localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
+          projectName: name,
+          projectMode: "scratch",
+          vfs,
+          activeFile: firstFile,
+          agentLog: initialLog
+        }));
+      } catch (e) {
+        console.error("Failed to save scratch project:", e);
+      }
     }
 
     setProjectName(name);
@@ -93,13 +105,24 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
       const initialLog: Array<{ type: "system"; text: string }> = [{ type: "system", text: `✦ Opened "${dirHandle.name}" — ${fileCount} files` }];
 
       if (chatId) {
-        localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
-          projectName: dirHandle.name,
-          projectMode: "existing",
-          vfs,
-          activeFile: firstFile,
-          agentLog: initialLog
-        }));
+        try {
+          localStorage.setItem(`devmind_agent_state_${chatId}`, JSON.stringify({
+            projectName: dirHandle.name,
+            projectMode: "existing",
+            vfs,
+            activeFile: firstFile,
+            agentLog: initialLog
+          }));
+        } catch (storageErr: any) {
+          if (storageErr?.name === "QuotaExceededError" || storageErr?.message?.toLowerCase().includes("quota")) {
+            alert("Project is too large to save in local storage (5MB limit). Please try a smaller folder.");
+          } else {
+            alert("Failed to save project state locally.");
+          }
+          if (chatId) await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" }).catch(() => {});
+          setStep("choose");
+          return;
+        }
       }
 
       setProjectName(dirHandle.name);
@@ -112,6 +135,7 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
       if (chatId) onProjectCreated(chatId);
     } catch (err: any) {
       if (err?.name !== "AbortError") alert("Could not open folder. Use Chrome or Edge.");
+      setStep("choose");
     }
   };
 
