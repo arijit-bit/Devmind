@@ -229,16 +229,16 @@ function AgentLayoutInner({
     <div className="flex h-screen overflow-hidden bg-background font-mono text-foreground">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-20 bg-background/80 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       <aside
-        className={`absolute md:relative z-30 h-full shrink-0 overflow-hidden bg-card/95 backdrop-blur-xl transition-all duration-300 ease-in-out md:bg-card/50
+        className={`absolute md:relative z-50 h-full shrink-0 overflow-hidden bg-card/95 backdrop-blur-xl transition-all duration-300 ease-in-out md:bg-card/50
           ${sidebarOpen
-            ? "w-64 translate-x-0 border-r border-border shadow-2xl md:shadow-none"
-            : "w-64 -translate-x-full md:w-0 md:translate-x-0 md:border-r-0"}`}
+            ? "w-[80vw] max-w-[280px] translate-x-0 border-r border-border shadow-2xl md:w-64 md:max-w-none md:shadow-none"
+            : "w-[80vw] max-w-[280px] -translate-x-full md:w-0 md:max-w-none md:translate-x-0 md:border-r-0"}`}
       >
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between p-4 pb-2">
