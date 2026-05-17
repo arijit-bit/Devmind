@@ -194,7 +194,7 @@ export function ProjectInitModal({ onProjectCreated }: Props) {
   };
 
   return (
-    <div className="absolute inset-0 z-50 bg-background/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div className="absolute inset-0 z-30 bg-background/95 backdrop-blur-md flex items-center justify-center p-4">
       <div className="w-full max-w-lg">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary/10 ring-1 ring-primary/20 mb-4">
