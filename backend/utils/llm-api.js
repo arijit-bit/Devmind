@@ -79,7 +79,11 @@ const callRaiden = async (prompt) => {
 };
 
 const callBedrock = async (prompt) => {
-    const apiKey = (process.env.BEDROCK_API_KEY || "ABSKQmVkcm9ja0FQSUtleS04aXE5LWF0LTYzMTgyMzA4NzA4OTpWVkUzRGluaTYxbWlyYnZ5Z0hqeXhOa2liTkExWXdBY1ZxR1kzUkI4S2RmTHJoOSsvZHJBWlhkR25aTT0=").trim();
+    const apiKey = process.env.BEDROCK_API_KEY?.trim();
+    if (!apiKey) {
+        throw new Error("BEDROCK_API_KEY environment variable is not configured");
+    }
+
     const response = await fetch("https://bedrock-runtime.us-east-1.amazonaws.com/model/amazon.nova-micro-v1:0/converse", {
         method: "POST",
         headers: {
