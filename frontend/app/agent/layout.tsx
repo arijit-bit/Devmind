@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { fetchWithAuth } from "@/lib/api";
@@ -17,10 +18,11 @@ import {
   Pencil,
   Check,
   X,
+  FolderSync,
+  FileCode2,
 } from "lucide-react";
 import { ChatHistoryLoading } from "@/components/chat-history-loading";
 import { AgentProvider, useAgent } from "./agent-context";
-import { AgentWorkspacePanel } from "./workspace-panel";
 import { ProjectInitModal } from "./project-init-modal";
 import { SettingsModal } from "@/components/settings-modal";
 import {
@@ -33,6 +35,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+
+const AgentWorkspacePanel = dynamic(
+  () =>
+    import("./workspace-panel").then((module) => module.AgentWorkspacePanel),
+  {
+    ssr: false,
+    loading: () => <WorkspaceLoadingScreen label="Preparing workspace" />,
+  }
+);
 
 type ProjectChat = {
   id: number;
@@ -78,6 +89,63 @@ function removeLocalProjectId(id: number) {
   const ids = getLocalProjectIds();
   ids.delete(id);
   localStorage.setItem(PROJECT_IDS_KEY, JSON.stringify([...ids]));
+}
+
+function WorkspaceLoadingScreen({
+  label = "Restoring project",
+}: {
+  label?: string;
+}) {
+  return (
+    <div className="relative flex h-full min-h-0 w-full flex-1 items-center justify-center overflow-hidden bg-background">
+      <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(circle_at_center,oklch(0.5_0.2_280/0.16),transparent_52%)]" />
+      <div className="pointer-events-none absolute inset-0 opacity-[0.035] [background-image:linear-gradient(to_right,currentColor_1px,transparent_1px),linear-gradient(to_bottom,currentColor_1px,transparent_1px)] [background-size:32px_32px]" />
+
+      <div className="relative flex w-full max-w-sm flex-col items-center px-8 text-center">
+        <div className="relative mb-6 flex h-20 w-20 items-center justify-center">
+          <div className="absolute inset-0 animate-ping rounded-2xl border border-primary/20 [animation-duration:2.4s]" />
+          <div className="absolute inset-2 animate-pulse rounded-2xl bg-primary/10" />
+          <div className="relative flex h-12 w-12 items-center justify-center rounded-xl border border-primary/30 bg-card shadow-[0_0_36px_oklch(0.5_0.2_280/0.22)]">
+            <FolderSync className="h-5 w-5 animate-[spin_2.8s_linear_infinite] text-primary" />
+          </div>
+        </div>
+
+        <h2 className="text-sm font-semibold text-foreground">{label}</h2>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          Syncing files and rebuilding your editor state…
+        </p>
+
+        <div className="mt-6 w-full overflow-hidden rounded-xl border border-border/50 bg-card/30 p-3 text-left shadow-xl shadow-black/5">
+          <div className="mb-3 flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+            <FileCode2 className="h-3 w-3 text-primary" />
+            Loading workspace
+          </div>
+          <div className="space-y-2">
+            {[74, 58, 86].map((width, index) => (
+              <div
+                key={width}
+                className="h-1.5 animate-pulse rounded-full bg-muted"
+                style={{
+                  width: `${width}%`,
+                  animationDelay: `${index * 160}ms`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WorkspaceStage() {
+  const { isProjectLoading } = useAgent();
+
+  if (isProjectLoading) {
+    return <WorkspaceLoadingScreen />;
+  }
+
+  return <AgentWorkspacePanel />;
 }
 
 function AgentLayoutInner({
@@ -420,7 +488,7 @@ function AgentLayoutInner({
           </Link>
         </header>
 
-        <div className="relative flex flex-1 flex-col overflow-hidden lg:flex-row">
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
           <ProjectInitModal
             onProjectCreated={(chatId: number) => {
               addLocalProjectId(chatId);
@@ -439,11 +507,13 @@ function AgentLayoutInner({
             }}
           />
 
-          <AgentWorkspacePanel />
+          <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <WorkspaceStage />
+          </main>
 
-          <div className="flex h-1/2 w-full shrink-0 flex-col overflow-hidden border-t border-border/40 bg-card/10 lg:h-full lg:w-80 lg:border-l lg:border-t-0">
+          <aside className="flex h-1/2 w-full shrink-0 flex-col overflow-hidden border-t border-border/40 bg-card/10 lg:h-full lg:w-auto lg:border-l lg:border-t-0">
             {children}
-          </div>
+          </aside>
         </div>
       </div>
 

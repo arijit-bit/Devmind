@@ -37,6 +37,8 @@ type AgentContextType = {
   resetProject: () => void;
   /** The AI-generated context summary for the current project */
   projectContext: ProjectContext | null;
+  /** True while the project file system is being restored from storage */
+  isProjectLoading: boolean;
   /** Triggers context generation and saves it for the current chatId */
   generateAndSaveContext: (vfsOverride?: VirtualFileSystem, nameOverride?: string) => Promise<ProjectContext | null>;
 };
@@ -57,6 +59,7 @@ const AgentContext = createContext<AgentContextType>({
   addConversationTurn: () => {},
   resetProject: () => {},
   projectContext: null,
+  isProjectLoading: false,
   generateAndSaveContext: async () => null,
 });
 
@@ -68,6 +71,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
   const [agentLog, setAgentLog] = useState<AgentLogEntry[]>([]);
   const [conversationHistory, setConversationHistory] = useState<ConversationTurn[]>([]);
   const [projectContext, setProjectContext] = useState<ProjectContext | null>(null);
+  const [isProjectLoading, setIsProjectLoading] = useState(false);
 
   const pathname = usePathname();
   const currentChatId = pathname?.match(/\/agent\/chat\/([a-zA-Z0-9_-]+)/)?.[1] || null;
@@ -79,6 +83,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
     initializedRef.current = false;
 
     if (!currentChatId) {
+      setIsProjectLoading(false);
       setProjectMode(null);
       setVfs({});
       setActiveFile(null);
@@ -90,11 +95,13 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    setIsProjectLoading(true);
     console.log(`[CONTEXT] 🔄 Chat ID changed to ${currentChatId} — loading saved state...`);
 
     const fetchState = async () => {
       try {
         const { data, error } = await supabase.storage.from("projects").download(`${currentChatId}.json`);
+        if (error) throw error;
         
         if (data) {
           const stored = await data.text();
@@ -139,6 +146,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         console.error("[CONTEXT] ❌ Failed to restore project state from Supabase:", err);
       } finally {
+        setIsProjectLoading(false);
         // ONLY enable auto-save AFTER we have finished loading the initial state
         setTimeout(() => { initializedRef.current = true; }, 50);
       }
@@ -250,6 +258,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
       conversationHistory, addConversationTurn,
       resetProject,
       projectContext,
+      isProjectLoading,
       generateAndSaveContext,
     }}>
       {children}

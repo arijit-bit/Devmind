@@ -5,16 +5,43 @@ import { useParams } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Send, Bot, Loader2, ChevronDown, ChevronUp, MessageSquare } from "lucide-react";
-import { toast } from "sonner";
 import { useAgent } from "../../agent-context";
 import { runAgentTurn, type AgentAction } from "@/lib/agent-engine";
 
+type AgentMessage = {
+  id?: number;
+  role: string;
+  content: string;
+  pending?: boolean;
+};
+
+function AgentThinkingIndicator() {
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-border bg-card/40 px-3 py-2">
+      <span className="text-[11px] text-muted-foreground">
+        DevMind is thinking
+      </span>
+      <span className="flex items-center gap-1">
+        {[0, 1, 2].map((index) => (
+          <span
+            key={index}
+            className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary"
+            style={{
+              animationDelay: `${index * 140}ms`,
+              animationDuration: "850ms",
+            }}
+          />
+        ))}
+      </span>
+    </div>
+  );
+}
 
 export default function AgentChatPage() {
   const { id } = useParams();
   const chatId = Array.isArray(id) ? id[0] : id;
 
-  const [messages, setMessages] = useState<{ id?: number; role: string; content: string }[]>([]);
+  const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [inputVal, setInputVal] = useState("");
   const [loading, setLoading] = useState(false);
   const [agentRunning, setAgentRunning] = useState(false);
@@ -47,8 +74,7 @@ export default function AgentChatPage() {
     }
   }, [messages]);
 
-  const sendMessage = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const sendMessage = async () => {
     if (!inputVal.trim() || agentRunning) return;
 
     const userMessage = inputVal;
@@ -60,7 +86,10 @@ export default function AgentChatPage() {
     addConversationTurn({ role: "user", content: userMessage });
 
     const placeholderId = Date.now() + 1;
-    setMessages((prev) => [...prev, { id: placeholderId, role: "ai", content: "⏳ Thinking..." }]);
+    setMessages((prev) => [
+      ...prev,
+      { id: placeholderId, role: "ai", content: "", pending: true },
+    ]);
 
     try {
       // ── Step 1: Ensure project context is available ──
@@ -97,7 +126,11 @@ export default function AgentChatPage() {
       applyActions(agentResponse.actions);
 
       setMessages((prev) =>
-        prev.map((m) => m.id === placeholderId ? { ...m, content: agentResponse.message } : m)
+        prev.map((m) =>
+          m.id === placeholderId
+            ? { ...m, content: agentResponse.message, pending: false }
+            : m
+        )
       );
       addConversationTurn({ role: "agent", content: agentResponse.message });
       addLogEntry({ type: "system", text: `✓ ${agentResponse.actions.length} action(s) applied` });
@@ -113,8 +146,8 @@ export default function AgentChatPage() {
           }),
         });
       } catch {}
-    } catch (err: any) {
-      const errMsg = err.message || "Agent error";
+    } catch (err: unknown) {
+      const errMsg = err instanceof Error ? err.message : "Agent error";
       const isTimeout = errMsg.includes("timed out");
       const isNetwork = errMsg.includes("fetch") || errMsg.includes("network");
       const hint = isTimeout
@@ -122,7 +155,13 @@ export default function AgentChatPage() {
         : isNetwork
         ? " (Check your connection)"
         : " (Try again)";
-      setMessages((prev) => prev.map((m) => m.id === placeholderId ? { ...m, content: `❌ ${errMsg}${hint}` } : m));
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === placeholderId
+            ? { ...m, content: `❌ ${errMsg}${hint}`, pending: false }
+            : m
+        )
+      );
       addLogEntry({ type: "system", text: `✗ ${errMsg}` });
     } finally {
       setAgentRunning(false);
@@ -195,12 +234,14 @@ export default function AgentChatPage() {
             <span className="text-[10px] pl-1 font-semibold text-muted-foreground uppercase opacity-70 tracking-widest">
               {msg.role === "user" ? "You" : "DevMind"}
             </span>
-            <div className={`p-2.5 rounded-lg max-w-[92%] text-[12px] leading-relaxed whitespace-pre-wrap ${
+            <div className={`rounded-lg max-w-[92%] text-[12px] leading-relaxed whitespace-pre-wrap ${
               msg.role === "user"
-                ? "bg-primary text-primary-foreground rounded-tr-none"
-                : "bg-muted text-foreground border border-border dark:bg-card/40 rounded-tl-none"
+                ? "bg-primary p-2.5 text-primary-foreground rounded-tr-none"
+                : msg.pending
+                  ? "rounded-tl-none"
+                  : "bg-muted p-2.5 text-foreground border border-border dark:bg-card/40 rounded-tl-none"
             }`}>
-              {msg.content}
+              {msg.pending ? <AgentThinkingIndicator /> : msg.content}
             </div>
           </div>
         ))}
@@ -209,7 +250,10 @@ export default function AgentChatPage() {
       {/* Input */}
       <div className="p-3 bg-background border-t border-border/40 shrink-0">
         <form
-          onSubmit={sendMessage}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void sendMessage();
+          }}
           className="flex items-end gap-2 border border-border/60 rounded-xl bg-card/50 focus-within:ring-1 focus-within:ring-primary/50 overflow-hidden"
         >
           <textarea
@@ -219,7 +263,10 @@ export default function AgentChatPage() {
             disabled={agentRunning}
             className="flex-1 bg-transparent border-0 resize-none min-h-[44px] max-h-28 text-[12px] p-3 focus:outline-none placeholder:text-muted-foreground/50 disabled:opacity-50"
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(e as any); }
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void sendMessage();
+              }
             }}
           />
           <div className="p-1.5">
