@@ -23,7 +23,7 @@ The project is structured as a monorepo consisting of a modern Next.js frontend 
 * **Local Development Port:** 3001
 
 ### External Integrations
-* **AI Provider:** Raiden API (`https://api.raiden.ovh/ai/generate`), utilized for AI message generation in chat routes and multi-agent analysis.
+* **AI Providers:** GitHub Models (GPT-4o Mini), OpenRouter, Gemini, Bedrock, and Groq, coordinated through an automatic fallback service for chat and multi-agent analysis.
 
 ## Core Features
 1. **Secure Authentication:** Complete user registration and login flows utilizing JWT-based auth.

@@ -5,7 +5,7 @@ DevMind is a full-stack AI-assisted developer platform with:
 - A Next.js frontend (chat UI + multi-agent analyzer)
 - An Express backend (auth + persistent chat history)
 - MongoDB storage via Mongoose
-- Raiden AI API integration
+- Multi-provider AI integration with automatic fallback
 
 ## Monorepo Structure
 
@@ -20,7 +20,7 @@ Devmind_fs_project/
 - Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui
 - Backend: Node.js, Express 5, JWT auth, bcrypt
 - Database: MongoDB (Mongoose)
-- AI: Raiden API
+- AI: GitHub Models (GPT-4o Mini), OpenRouter, Gemini, Bedrock, and Groq
 
 ## Features
 
@@ -60,14 +60,20 @@ Create `backend/.env`:
 ```env
 PORT=3001
 JWT_SECRET=replace_with_a_strong_secret
-RAIDEN_API_URL=https://api.raiden.ovh/ai/generate
+MONGO_URI=your_mongodb_connection_string
+GEMINI_API_KEY=your_gemini_api_key
+GROQ_API_KEY=your_groq_api_key
+OPENROUTER_API_KEY=your_openrouter_api_key
+GITHUB_TOKEN=your_github_models_token
+BEDROCK_API_KEY=your_bedrock_api_key
 ```
 
 Notes:
 
 - `PORT` is required. Backend will exit if missing.
 - `JWT_SECRET` is required. Backend will exit if missing.
-- `RAIDEN_API_URL` is used for AI message generation in chat routes.
+- `MONGO_URI` is required for authentication and chat persistence.
+- Configure at least one supported AI provider key for message generation.
 
 
 Notes:
@@ -161,7 +167,7 @@ Collections used by the app include:
 - Chat requests fail with auth errors:
 	- Ensure token is present in browser localStorage and being sent in `Authorization` header.
 - AI responses fail:
-	- Verify `RAIDEN_API_URL` (backend) and `RAIDEN_API_BASE_URL` (frontend) are reachable.
+	- Verify at least one configured AI provider key is valid and its service is reachable.
 - Port conflict:
 	- Change backend `PORT` or update `frontend/lib/api.ts` base URL accordingly.
 

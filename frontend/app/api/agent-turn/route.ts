@@ -1,11 +1,11 @@
 /**
  * app/api/agent-turn/route.ts — Server-side Agent Turn Endpoint
  *
- * This route proxies the agent chat's AI call to the Raiden API server-side,
+ * This route proxies the agent chat's AI call through the backend LLM service,
  * bypassing browser CORS restrictions that would block direct client calls.
  *
  * POST body: { prompt: string }
- * Response:  { rawText: string } — the raw Raiden AI response to be parsed by the client
+ * Response:  { rawText: string } — the raw AI response to be parsed by the client
  */
 
 import { CallAPI } from "@/lib/llm-fallback";

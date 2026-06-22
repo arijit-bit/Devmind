@@ -102,7 +102,7 @@ export default function AgentChatPage() {
       addConversationTurn({ role: "agent", content: agentResponse.message });
       addLogEntry({ type: "system", text: `✓ ${agentResponse.actions.length} action(s) applied` });
 
-      // Persist to backend with skipAI=true (agent already generated the response via Raiden)
+      // Persist to backend with skipAI=true (the agent already generated the response)
       try {
         await fetchWithAuth(`/chats/${chatId}/messages`, {
           method: "POST",

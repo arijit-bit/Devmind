@@ -38,11 +38,10 @@ export default function ChatSessionPage() {
 
   const models = [
     { id: "auto", name: "Auto (Recommended)" },
-    { id: "raiden", name: "Raiden API" },
+    { id: "github", name: "Copilot Free (GPT-4o Mini)" },
     { id: "gemini", name: "Gemini" },
     { id: "groq", name: "Groq" },
     { id: "openrouter", name: "OpenRouter" },
-    { id: "huggingface", name: "Hugging Face" },
     { id: "bedrock", name: "Bedrock" }
   ];
 

@@ -16,7 +16,7 @@
 // Types
 // ─────────────────────────────────────────
 
-// raidenAI is intentionally NOT imported here — it runs server-side only.
+// AI generation runs server-side only.
 // Client-side calls go via POST /api/agent-turn to avoid CORS restrictions.
 
 import type { ProjectContext } from "./project-context";

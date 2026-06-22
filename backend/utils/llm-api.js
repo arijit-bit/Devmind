@@ -34,22 +34,38 @@ const callOpenRouter = async (prompt) => {
     return data.choices[0].message.content;
 };
 
-const callHuggingFace = async (prompt) => {
-    const response = await fetch("https://api-inference.huggingface.co/v1/chat/completions", {
+const callGitHubModels = async (prompt) => {
+    const token = process.env.GITHUB_TOKEN?.trim();
+    if (!token) {
+        throw new Error("GITHUB_TOKEN environment variable is not configured");
+    }
+
+    const response = await fetch("https://models.github.ai/inference/chat/completions", {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
-            "Authorization": `Bearer ${process.env.HUGGINGFACE_API_KEY}`
+            "Accept": "application/vnd.github+json",
+            "Authorization": `Bearer ${token}`,
+            "X-GitHub-Api-Version": "2026-03-10"
         },
         body: JSON.stringify({
-            model: "meta-llama/Meta-Llama-3-8B-Instruct",
-            messages: [{ role: "user", content: prompt }],
-            max_tokens: 4096
+            model: "openai/gpt-4o-mini",
+            messages: [
+                { role: "system", content: "You are DevMind, a precise software engineering assistant." },
+                { role: "user", content: prompt }
+            ]
         })
     });
-    if (!response.ok) throw new Error("HuggingFace API returned " + response.status);
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`GitHub Models API returned ${response.status}${errorText ? `: ${errorText}` : ""}`);
+    }
+
     const data = await response.json();
-    return data.choices[0].message.content;
+    const text = data?.choices?.[0]?.message?.content;
+    if (!text) throw new Error("Empty GitHub Models response");
+    return text;
 };
 
 const callGemini = async (prompt) => {
@@ -57,25 +73,11 @@ const callGemini = async (prompt) => {
     const { GoogleGenAI } = require("@google/genai");
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const geminiResult = await ai.models.generateContent({
-        model: "gemini-2.5-flash-lite",
+        model: "gemini-2.5-flash",
         contents: prompt,
     });
     if (!geminiResult.text) throw new Error("Empty Gemini response");
     return geminiResult.text;
-};
-
-const callRaiden = async (prompt) => {
-    const url = new URL("https://api.raiden.ovh/ai/generate");
-    url.searchParams.set("model", "claude-sonnet-4");
-    url.searchParams.set("text", prompt);
-    const response = await fetch(url.toString(), {
-        method: "GET",
-        headers: { Accept: "application/json" }
-    });
-    if (!response.ok) throw new Error("Raiden API returned " + response.status);
-    const data = await response.json();
-    if (!data.success) throw new Error("Raiden API success=false");
-    return data.generated_text;
 };
 
 const callBedrock = async (prompt) => {
@@ -117,12 +119,11 @@ const callBedrock = async (prompt) => {
 };
 
 const apis = [
-    { name: "raiden", fn: callRaiden },
+    { name: "github", fn: callGitHubModels },
     { name: "openrouter", fn: callOpenRouter },
     { name: "gemini", fn: callGemini },
     { name: "bedrock", fn: callBedrock },
-    { name: "groq", fn: callGroq },
-    { name: "huggingface", fn: callHuggingFace }
+    { name: "groq", fn: callGroq }
 ];
 
 let currentApiIndex = 0;
@@ -138,16 +139,22 @@ const generateLLMResponse = async (prompt, targetModel = 'auto') => {
 
     // If a specific model is targeted, try only that model
     if (targetModel && targetModel !== 'auto') {
-        const api = apis.find(a => a.name === targetModel);
+        const apiIndex = apis.findIndex(a => a.name === targetModel);
+        const api = apis[apiIndex];
         if (api) {
             try {
                 const response = await api.fn(prompt);
                 return { text: response, usedModel: api.name };
             } catch (error) {
-                throw new Error(`${api.name} fails: ${error.message}`);
+                console.error(`${api.name} failed:`, error.message);
+                failureLog.push(`${api.name} fails`);
+                currentApiIndex = (apiIndex + 1) % apis.length;
             }
-        } else {
-             throw new Error(`Requested model ${targetModel} not found`);
+        }
+
+        if (!api) {
+            // Older clients may submit a provider that is no longer supported.
+            console.warn(`Requested model ${targetModel} is unavailable; using automatic fallback`);
         }
     }
 

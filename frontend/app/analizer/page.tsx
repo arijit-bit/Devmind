@@ -5,7 +5,7 @@
  *
  * Displays a code input area and 4 agent result cards in a 2×2 grid.
  * Agents can run via SSE streaming (for Anthropic backend) or via
- * JSON response (for Raiden API backend). The page handles both.
+ * JSON response from the AI backend. The page handles both.
  *
  * Features:
  * - Code input with character count and validation
@@ -340,7 +340,7 @@ export default function AgentsPage() {
 
                 setTotalDuration(Date.now() - startTime);
             } else {
-                // ── JSON Response Mode (Raiden API) ──
+                // ── JSON Response Mode ──
                 const data = await response.json();
                 setProgress(100);
 

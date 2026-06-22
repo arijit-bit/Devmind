@@ -1,21 +1,21 @@
 /**
  * app/api/health/route.ts — API Health Check Endpoint
  *
- * Makes a test call to the Raiden AI API and reports connectivity status.
+ * Makes a test call through the configured LLM fallback service.
  * Useful for debugging deployment issues and monitoring API availability.
  *
  * Response:
- *   200 → { status: "ok", api: "raiden", models: string[], latencyMs: number }
+ *   200 → { status: "ok", api: "llm-fallback", latencyMs: number }
  *   503 → { status: "error", message: string }
  */
 
 import { CallAPI } from "@/lib/llm-fallback";
 
 /**
- * GET /api/health — Check Raiden API connectivity.
+ * GET /api/health — Check LLM service connectivity.
  *
- * Sends a simple "ping" request to the Raiden API and measures
- * the round-trip time. Returns status, available models, and latency.
+ * Sends a simple "ping" request through the fallback chain and measures
+ * the round-trip time.
  */
 export async function GET(): Promise<Response> {
     const startTime = Date.now();

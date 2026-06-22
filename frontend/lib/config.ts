@@ -1,18 +1,11 @@
 /**
- * lib/config.ts — Typed environment configuration for the Raiden API.
+ * lib/config.ts — Shared configuration for AI API routes.
  *
  * All configuration values are centralized here so they can be
  * imported from a single source of truth. Environment variables
  * are accessed server-side only (no NEXT_PUBLIC_ prefix) to prevent
  * leaking the API URL to the client bundle.
  */
-
-/** Base URL for the Raiden AI API */
-export const RAIDEN_BASE_URL =
-    process.env.NEXT_PUBLIC_RAIDEN_API_BASE_URL || process.env.RAIDEN_API_BASE_URL || "https://api.raiden.ovh/ai/generate";
-
-/** AI model to use for all Raiden API calls */
-export const RAIDEN_MODEL = process.env.RAIDEN_MODEL || "claude-sonnet-4";
 
 /** Maximum length for prompt text (characters) */
 export const MAX_PROMPT_LENGTH = 3000;
@@ -28,9 +21,6 @@ export const AGENT_TIMEOUT_MS = 45_000;
 
 /** Maximum retry attempts for transient failures */
 export const MAX_RETRIES = 2;
-
-/** Maximum URL length before truncation (Raiden API tested up to ~8KB) */
-export const MAX_URL_LENGTH = 8000;
 
 /** Maximum chat messages to include in context */
 export const MAX_CHAT_MESSAGES = 10;

@@ -1,5 +1,5 @@
 /**
- * app/api/agents/route.ts - Multi-Agent Code Analyzer (Raiden API)
+ * app/api/agents/route.ts - Multi-Agent Code Analyzer
  *
  * Flow:
  * 1. Validate code is not empty and within length limits
