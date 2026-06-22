@@ -24,7 +24,7 @@ export default function ChatIndexPage() {
   const { isBuilderMode, addProjectChatId, setCurrentProjectId } = useBuilder();
   const models = [
     { id: "auto", name: "Auto (Recommended)" },
-    { id: "github", name: "Copilot Free (GPT-4o Mini)" },
+    { id: "github", name: "Copilot" },
     { id: "gemini", name: "Gemini" },
     { id: "groq", name: "Groq" },
     { id: "openrouter", name: "OpenRouter" },

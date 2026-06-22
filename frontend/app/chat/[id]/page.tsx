@@ -38,7 +38,7 @@ export default function ChatSessionPage() {
 
   const models = [
     { id: "auto", name: "Auto (Recommended)" },
-    { id: "github", name: "Copilot Free (GPT-4o Mini)" },
+    { id: "github", name: "Copilot" },
     { id: "gemini", name: "Gemini" },
     { id: "groq", name: "Groq" },
     { id: "openrouter", name: "OpenRouter" },
@@ -208,12 +208,12 @@ export default function ChatSessionPage() {
         )}
         <form
           onSubmit={sendMessage}
-          className={`relative flex items-center overflow-hidden border border-border rounded-xl transition-all duration-500 pl-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] focus-within:ring-1 focus-within:ring-primary/50 sm:pl-4 dark:shadow-sm ${
+          className={`relative flex items-center overflow-hidden border border-border rounded-xl transition-all duration-500 shadow-[0_8px_24px_rgba(15,23,42,0.06)] focus-within:ring-1 focus-within:ring-primary/50 dark:shadow-sm ${
             isEmpty ? "max-w-xl mx-auto bg-card dark:shadow-2xl" : "max-w-4xl mx-auto bg-card"
           }`}
         >
           <DropdownMenu>
-            <DropdownMenuTrigger className="h-auto py-3 pr-3 text-muted-foreground hover:text-foreground bg-inherit border-0 cursor-pointer flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50">
+            <DropdownMenuTrigger className="h-auto py-3 pr-3 pl-3 text-muted-foreground hover:text-foreground bg-inherit border-0 cursor-pointer flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50 sm:pl-4">
               <MousePointerClick className="w-5 h-5" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
