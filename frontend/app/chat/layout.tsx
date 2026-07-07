@@ -551,14 +551,14 @@ export default function ChatLayout({
               <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-accent transition-colors outline-none cursor-pointer border-0 bg-transparent">
                 <span className="text-sm font-semibold text-foreground">DevMind</span>
                 <span className="text-sm font-normal text-muted-foreground">
-                  {{
+                  {({
                     auto: "Auto",
                     github: "Copilot",
                     gemini: "Gemini",
                     groq: "Groq",
                     openrouter: "OpenRouter",
                     bedrock: "Bedrock"
-                  }[selectedModel as keyof typeof Object] || "Auto"}
+                  } as Record<string, string>)[selectedModel] || "Auto"}
                 </span>
                 <ChevronDown size={13} className="text-muted-foreground mt-px" />
               </DropdownMenuTrigger>
