@@ -62,8 +62,8 @@ export default function ChatIndexPage() {
 
   const selectedModelObj = models.find((m) => m.id === selectedModel) ?? models[0];
 
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSend = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!inputVal.trim()) return;
     setLoading(true);
     setStatusMessage("Analyzing request...");
