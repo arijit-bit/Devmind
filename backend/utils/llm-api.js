@@ -39,6 +39,7 @@ const callGitHubModels = async (prompt) => {
     if (!token) {
         throw new Error("GITHUB_TOKEN environment variable is not configured");
     }
+    const model = process.env.GITHUB_MODELS_MODEL?.trim() || "openai/gpt-4o-mini";
 
     const response = await fetch("https://models.github.ai/inference/chat/completions", {
         method: "POST",
@@ -49,7 +50,7 @@ const callGitHubModels = async (prompt) => {
             "X-GitHub-Api-Version": "2026-03-10"
         },
         body: JSON.stringify({
-            model: "openai/gpt-4o-mini",
+            model,
             messages: [
                 { role: "system", content: "You are DevMind, a precise software engineering assistant." },
                 { role: "user", content: prompt }
@@ -119,11 +120,11 @@ const callBedrock = async (prompt) => {
 };
 
 const apis = [
-    { name: "github", fn: callGitHubModels },
     { name: "openrouter", fn: callOpenRouter },
     { name: "gemini", fn: callGemini },
     { name: "bedrock", fn: callBedrock },
-    { name: "groq", fn: callGroq }
+    { name: "groq", fn: callGroq },
+    { name: "github", fn: callGitHubModels }
 ];
 
 let currentApiIndex = 0;

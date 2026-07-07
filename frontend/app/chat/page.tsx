@@ -1,35 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { toast } from "sonner";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Send, Sparkles, MousePointerClick } from "lucide-react";
+import { ChatInput } from "@/components/chat-input";
 import { useBuilder } from "./builder-context";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { GlowingOrb } from "@/components/glowing-orb";
+
+const models = [
+  { id: "auto", name: "Auto (Recommended)", icon: "⚡" },
+  { id: "github", name: "Copilot", icon: "🤖" },
+  { id: "gemini", name: "Gemini", icon: "✨" },
+  { id: "groq", name: "Groq", icon: "🚀" },
+  { id: "openrouter", name: "OpenRouter", icon: "🔀" },
+  { id: "bedrock", name: "Bedrock", icon: "🪨" },
+];
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good Morning";
+  if (hour < 17) return "Good Afternoon";
+  return "Good Evening";
+}
 
 export default function ChatIndexPage() {
   const [inputVal, setInputVal] = useState("");
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [selectedModel, setSelectedModel] = useState("auto");
+  const [userName, setUserName] = useState("there");
+
+  useEffect(() => {
+    const storedModel = localStorage.getItem("devmind_selected_model");
+    if (storedModel) setSelectedModel(storedModel);
+
+    const handleModelChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      setSelectedModel(customEvent.detail);
+    };
+
+    window.addEventListener("devmind_model_changed", handleModelChanged);
+    return () => window.removeEventListener("devmind_model_changed", handleModelChanged);
+  }, []);
   const router = useRouter();
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
   const { isBuilderMode, addProjectChatId, setCurrentProjectId } = useBuilder();
-  const models = [
-    { id: "auto", name: "Auto (Recommended)" },
-    { id: "github", name: "Copilot" },
-    { id: "gemini", name: "Gemini" },
-    { id: "groq", name: "Groq" },
-    { id: "openrouter", name: "OpenRouter" },
-    { id: "bedrock", name: "Bedrock" },
-  ];
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      if (stored) {
+        const user = JSON.parse(stored);
+        if (user?.name) setUserName(user.name.split(" ")[0]);
+      }
+    } catch {}
+  }, []);
+
+  const selectedModelObj = models.find((m) => m.id === selectedModel) ?? models[0];
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +68,7 @@ export default function ChatIndexPage() {
     setLoading(true);
     setStatusMessage("Analyzing request...");
 
+    let step = 0;
     const statusInterval: NodeJS.Timeout = setInterval(() => {
       step++;
       if (step === 1) setStatusMessage("Selecting model...");
@@ -44,7 +76,6 @@ export default function ChatIndexPage() {
       else if (step === 3) setStatusMessage("Fetching answer...");
       else clearInterval(statusInterval);
     }, 900);
-    let step = 0;
 
     try {
       const chat = await fetchWithAuth("/chats", {
@@ -76,75 +107,121 @@ export default function ChatIndexPage() {
     }
   };
 
+
+
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center text-muted-foreground p-4 bg-background relative font-sans">
+    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-background p-4">
+      {/* Background blobs — light only, zero in dark */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div style={{
+          position: "absolute",
+          width: "500px", height: "500px",
+          top: "-10%", left: "10%",
+          borderRadius: "50%",
+          background: "radial-gradient(circle, #818cf8, transparent 70%)",
+          filter: "blur(90px)",
+          opacity: isDark ? 0 : 0.3,
+          pointerEvents: "none",
+          transition: "opacity 0.3s",
+        }} />
+        <div style={{
+          position: "absolute",
+          width: "420px", height: "420px",
+          bottom: "-5%", right: "5%",
+          borderRadius: "50%",
+          background: "radial-gradient(circle, #38bdf8, transparent 70%)",
+          filter: "blur(90px)",
+          opacity: isDark ? 0 : 0.22,
+          pointerEvents: "none",
+          transition: "opacity 0.3s",
+        }} />
+        <div style={{
+          position: "absolute",
+          width: "320px", height: "320px",
+          bottom: "20%", left: "0%",
+          borderRadius: "50%",
+          background: "radial-gradient(circle, #a78bfa, transparent 70%)",
+          filter: "blur(80px)",
+          opacity: isDark ? 0 : 0.18,
+          pointerEvents: "none",
+          transition: "opacity 0.3s",
+        }} />
+      </div>
+
+      {/* Loading overlay */}
       {loading && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/92 backdrop-blur-sm">
-          <div className="mb-5 flex space-x-2">
-            <div className="h-2.5 w-2.5 rounded-full bg-primary/80 animate-bounce [animation-delay:-0.3s]" />
-            <div className="h-2.5 w-2.5 rounded-full bg-primary/80 animate-bounce [animation-delay:-0.15s]" />
-            <div className="h-2.5 w-2.5 rounded-full bg-primary/80 animate-bounce" />
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/80 backdrop-blur-md">
+          <div className="mb-4 flex items-center justify-center gap-2">
+            <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.3s]"></div>
+            <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.15s]"></div>
+            <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking"></div>
           </div>
           <p className="text-sm font-medium text-foreground animate-pulse">{statusMessage}</p>
         </div>
       )}
 
-      <div className="text-center space-y-4 sm:space-y-6 w-full max-w-xl absolute bottom-[45%] translate-y-[50%] transition-all duration-700 ease-in-out px-3 sm:px-4">
-        <div className="flex flex-col items-center mb-6 sm:mb-8">
-          <div className="w-12 h-12 sm:w-16 sm:h-16 bg-primary/10 rounded-xl flex items-center justify-center mb-4 sm:mb-6 ring-1 ring-primary/20">
-            <Sparkles className="w-6 h-6 sm:w-8 sm:h-8 text-primary" strokeWidth={1.5} />
-          </div>
-          <h2 className="text-lg sm:text-2xl font-semibold text-foreground tracking-tight text-center px-2">
-            What do you want to build today?
-          </h2>
-          <p className="mt-2 text-xs sm:text-sm max-w-xs sm:max-w-sm text-center px-4">
-            I&apos;m DevMind, your AI engineering assistant. Let&apos;s create something amazing.
+      {/* Main content */}
+      <div className="relative z-10 flex w-full max-w-2xl flex-col items-center gap-8">
+        {/* AI Orb */}
+        <GlowingOrb size={50} className="mb-6" />
+
+        {/* Greeting */}
+        <div className="text-center space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
+            {getGreeting()}, {userName}
+          </h1>
+          <p className="text-xl sm:text-2xl font-semibold">
+            How Can I{" "}
+            <span className="gradient-text">Assist You Today?</span>
           </p>
         </div>
 
-        <form
-          onSubmit={handleSend}
-          className="relative mx-auto flex w-full items-center overflow-hidden rounded-xl border border-border bg-card ring-1 ring-primary/5 transition-all duration-300 focus-within:ring-primary/40"
-        >
-          <DropdownMenu>
-            <DropdownMenuTrigger className="h-auto border-0 bg-inherit py-4 pr-3 pl-4 text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-1 focus-visible:ring-primary/50 cursor-pointer">
-              <MousePointerClick className="h-5 w-5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
-              {models.map((model) => (
-                <DropdownMenuItem
-                  key={model.id}
-                  onClick={() => setSelectedModel(model.id)}
-                  className={selectedModel === model.id ? "bg-primary/10 text-primary font-medium" : "cursor-pointer"}
-                >
-                  {model.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+        {/* Input Component */}
+        <ChatInput
+          inputVal={inputVal}
+          setInputVal={setInputVal}
+          handleSend={handleSend}
+          loading={loading}
+          className="w-full"
+        />
 
-          <Input
-            value={inputVal}
-            onChange={(e) => setInputVal(e.target.value)}
-            placeholder={`Build me a modern dashboard... (Model: ${models.find((m) => m.id === selectedModel)?.name})`}
-            className="flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none px-2 py-4 h-auto text-foreground resize-none text-base sm:text-sm"
-            autoFocus
-          />
-          <Button
-            type="submit"
-            size="icon"
-            disabled={!inputVal.trim() || loading}
-            className="mx-2 h-10 w-10 rounded-lg text-primary-foreground bg-primary transition-all duration-200 flex-shrink-0 cursor-pointer"
-          >
-            <Send size={18} strokeWidth={1.5} />
-          </Button>
-        </form>
-
-        <div className="flex gap-2 justify-center mt-4 sm:mt-6 flex-wrap px-2">
-          <span className="px-3 py-1.5 rounded-full border border-border bg-card text-xs text-muted-foreground cursor-pointer hover:bg-accent transition-colors" onClick={() => setInputVal("Build a landing page for my SAAS with dark mode")}>Build a Landing Page</span>
-          <span className="px-3 py-1.5 rounded-full border border-border bg-card text-xs text-muted-foreground cursor-pointer hover:bg-accent transition-colors" onClick={() => setInputVal("Create an authentication flow template")}>Auth Flow</span>
+        {/* Quick suggestion pills */}
+        <div className="flex gap-2 flex-wrap justify-center">
+          {[
+            "Build a landing page",
+            "Auth flow template",
+            "API integration",
+            "Dark mode dashboard",
+          ].map((suggestion) => (
+            <button
+              key={suggestion}
+              type="button"
+              onClick={() => setInputVal(suggestion)}
+              className="suggestion-pill"
+            >
+              {suggestion}
+            </button>
+          ))}
         </div>
       </div>
+      <style jsx>{`
+        /* Suggestion pills */
+        .suggestion-pill {
+          padding: 6px 14px;
+          border-radius: 20px;
+          border: 1px solid var(--border);
+          background: var(--card);
+          color: var(--muted-foreground);
+          font-size: 0.75rem;
+          cursor: pointer;
+          transition: all 0.15s;
+        }
+        .suggestion-pill:hover {
+          border-color: oklch(0.55 0.18 280 / 50%);
+          color: var(--foreground);
+          background: var(--accent);
+        }
+      `}</style>
     </div>
   );
 }

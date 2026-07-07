@@ -108,39 +108,39 @@
   --sidebar-ring: oklch(0.45 0.2 280);
 }
 
-/* ─── Deep Indigo Dark Theme ─── */
+/* ─── ChatGPT-style Dark Theme ─── */
 .dark {
-  --background: oklch(0.18 0.03 260); /* Deep Navy Neutral */
-  --foreground: oklch(0.95 0.01 260);
-  --card: oklch(0.22 0.035 260);
-  --card-foreground: oklch(0.95 0.01 260);
-  --popover: oklch(0.22 0.035 260);
-  --popover-foreground: oklch(0.95 0.01 260);
-  --primary: oklch(0.5 0.2 280); /* Electric Indigo */
+  --background: oklch(0.17 0 0);         /* #212121 — ChatGPT main bg */
+  --foreground: oklch(0.93 0 0);          /* #ececec */
+  --card: oklch(0.22 0 0);               /* #2f2f2f — elevated surface / input */
+  --card-foreground: oklch(0.93 0 0);
+  --popover: oklch(0.20 0 0);            /* #292929 */
+  --popover-foreground: oklch(0.93 0 0);
+  --primary: oklch(0.55 0.2 280);        /* Indigo accent */
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.26 0.04 260);
-  --secondary-foreground: oklch(0.9 0.01 260);
-  --muted: oklch(0.26 0.04 260);
-  --muted-foreground: oklch(0.65 0.04 260);
-  --accent: oklch(0.28 0.05 260);
-  --accent-foreground: oklch(0.9 0.01 260);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.3 0.03 260); /* Subtle dark border */
-  --input: oklch(0.3 0.03 260);
-  --ring: oklch(0.5 0.2 280);
+  --secondary: oklch(0.22 0 0);
+  --secondary-foreground: oklch(0.88 0 0);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.52 0 0);   /* #666 — placeholder/hint */
+  --accent: oklch(0.26 0 0);             /* #363636 — hover */
+  --accent-foreground: oklch(0.93 0 0);
+  --destructive: oklch(0.65 0.22 25);
+  --border: oklch(0.28 0 0);            /* #3d3d3d — subtle separator */
+  --input: oklch(0.22 0 0);
+  --ring: oklch(0.55 0.2 280);
   --chart-1: oklch(0.65 0.2 260);
   --chart-2: oklch(0.6 0.18 180);
   --chart-3: oklch(0.65 0.15 140);
   --chart-4: oklch(0.7 0.12 30);
   --chart-5: oklch(0.5 0.22 330);
-  --sidebar: oklch(0.2 0.03 260);
-  --sidebar-foreground: oklch(0.95 0.01 260);
-  --sidebar-primary: oklch(0.5 0.2 280);
+  --sidebar: oklch(0.13 0 0);            /* #171717 — sidebar panel */
+  --sidebar-foreground: oklch(0.93 0 0);
+  --sidebar-primary: oklch(0.55 0.2 280);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.26 0.04 260);
-  --sidebar-accent-foreground: oklch(0.9 0.01 260);
-  --sidebar-border: oklch(0.3 0.03 260);
-  --sidebar-ring: oklch(0.5 0.2 280);
+  --sidebar-accent: oklch(0.20 0 0);
+  --sidebar-accent-foreground: oklch(0.88 0 0);
+  --sidebar-border: oklch(0.22 0 0);
+  --sidebar-ring: oklch(0.55 0.2 280);
 }
 
 @layer base {
@@ -152,6 +152,9 @@
   }
   html {
     @apply font-sans;
+  }
+  button:hover {
+    cursor: pointer;
   }
 }
 
@@ -175,5 +178,39 @@
   }
   .dark .hero-gradient {
     background: linear-gradient(135deg, oklch(0.35 0.18 270 / 15%), oklch(0.4 0.2 300 / 10%), oklch(0.35 0.2 240 / 8%));
+  }
+
+  /* Model selector trigger button */
+  .model-selector-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px 5px 5px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    cursor: pointer;
+    transition: all 0.15s;
+    height: 34px;
+  }
+  .model-selector-trigger:hover {
+    background: var(--accent);
+    border-color: oklch(0.55 0.18 280 / 40%);
+  }
+  .model-selector-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, oklch(0.5 0.22 280), oklch(0.45 0.2 260));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .model-selector-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--foreground);
+    white-space: nowrap;
   }
 }

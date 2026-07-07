@@ -5,10 +5,11 @@ import { useParams } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, Sparkles, MousePointerClick } from "lucide-react";
+import { Send, Sparkles, MousePointerClick, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ChatInput } from "@/components/chat-input";
 
 type ChatMessage = {
   id: number;
@@ -33,6 +34,19 @@ export default function ChatSessionPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const prevMessagesLengthRef = useRef(0);
   const [selectedModel, setSelectedModel] = useState("auto");
+
+  useEffect(() => {
+    const storedModel = localStorage.getItem("devmind_selected_model");
+    if (storedModel) setSelectedModel(storedModel);
+
+    const handleModelChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<string>;
+      setSelectedModel(customEvent.detail);
+    };
+
+    window.addEventListener("devmind_model_changed", handleModelChanged);
+    return () => window.removeEventListener("devmind_model_changed", handleModelChanged);
+  }, []);
 
   const chatId = Array.isArray(id) ? id[0] : id;
 
@@ -165,12 +179,28 @@ export default function ChatSessionPage() {
             <div className={`rounded-xl ${
               msg.role === "user"
                 ? "max-w-[92%] sm:max-w-[85%] bg-primary text-primary-foreground rounded-tr-sm p-4 whitespace-pre-wrap font-mono text-sm"
-                : "w-full max-w-full bg-muted/40 text-foreground border border-border/50 dark:bg-card/30 rounded-tl-sm px-4 sm:px-5 lg:px-6 py-4 text-sm"
+                : "w-full max-w-full bg-transparent text-foreground px-4 sm:px-5 lg:px-6 py-4 text-sm"
             }`}>
               {msg.role === "user" ? (
                 msg.content
               ) : (
-                <MarkdownRenderer content={msg.content} />
+                <div className="flex flex-col group">
+                  <MarkdownRenderer content={msg.content} />
+                  <div className="mt-2 flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
+                      onClick={() => {
+                        navigator.clipboard.writeText(msg.content);
+                        toast.success("Copied to clipboard");
+                      }}
+                      title="Copy response"
+                    >
+                      <Copy size={14} />
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -206,40 +236,13 @@ export default function ChatSessionPage() {
             <h2 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">What&apos;s on your mind?</h2>
           </div>
         )}
-        <form
-          onSubmit={sendMessage}
-          className={`relative flex items-center overflow-hidden border border-border rounded-xl transition-all duration-500 shadow-[0_8px_24px_rgba(15,23,42,0.06)] focus-within:ring-1 focus-within:ring-primary/50 dark:shadow-sm ${
-            isEmpty ? "max-w-xl mx-auto bg-card dark:shadow-2xl" : "max-w-4xl mx-auto bg-card"
-          }`}
-        >
-          <DropdownMenu>
-            <DropdownMenuTrigger className="h-auto py-3 pr-3 pl-3 text-muted-foreground hover:text-foreground bg-inherit border-0 cursor-pointer flex items-center justify-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-primary/50 sm:pl-4">
-              <MousePointerClick className="w-5 h-5" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-48">
-              {models.map(m => (
-                <DropdownMenuItem
-                  key={m.id}
-                  onClick={() => setSelectedModel(m.id)}
-                  className={selectedModel === m.id ? "bg-primary/10 text-primary font-medium" : "cursor-pointer"}
-                >
-                  {m.name}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          <Input
-            value={inputVal}
-            onChange={(e) => setInputVal(e.target.value)}
-            placeholder={`Ask a question... (Model: ${models.find(m => m.id === selectedModel)?.name})`}
-            className={`flex-1 border-0 bg-transparent focus-visible:ring-0 shadow-none text-foreground px-2 py-3 sm:py-4 h-auto text-base sm:text-sm ${!isEmpty && "pl-[12px] sm:pl-[15px]"}`}
-            autoFocus
-          />
-          <Button type="submit" size="icon" disabled={!inputVal.trim() || loading || isSending} className="mx-2 h-8 w-8 sm:h-10 sm:w-10 rounded-lg bg-primary text-primary-foreground cursor-pointer shrink-0">
-            <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </Button>
-        </form>
+        <ChatInput
+          inputVal={inputVal}
+          setInputVal={setInputVal}
+          handleSend={sendMessage}
+          loading={loading || isSending}
+          className={isEmpty ? "w-full max-w-xl mx-auto shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-2xl" : "w-full max-w-4xl mx-auto shadow-none"}
+        />
       </div>
     </div>
   );

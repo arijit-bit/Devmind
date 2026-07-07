@@ -6,18 +6,26 @@ import Link from "next/link";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   MessageSquare,
   Plus,
   LogOut,
   Menu,
   PanelLeftClose,
   Trash2,
-  Hammer,
   Pencil,
   Check,
   X,
-  Bot,
   MoreVertical,
+  ChevronDown,
+  Bot,
+  Hammer,
+  Search,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ChatHistoryLoading } from "@/components/chat-history-loading";
@@ -64,6 +72,20 @@ export default function ChatLayout({
   const [isLoadingChats, setIsLoadingChats] = useState(true);
   const [hasLoadedChats, setHasLoadedChats] = useState(false);
   const [chatToDelete, setChatToDelete] = useState<number | null>(null);
+  const [selectedModel, setSelectedModel] = useState("auto");
+
+  useEffect(() => {
+    const storedModel = localStorage.getItem("devmind_selected_model");
+    if (storedModel) {
+      setSelectedModel(storedModel);
+    }
+  }, []);
+
+  const handleModelChange = (modelId: string) => {
+    setSelectedModel(modelId);
+    localStorage.setItem("devmind_selected_model", modelId);
+    window.dispatchEvent(new CustomEvent("devmind_model_changed", { detail: modelId }));
+  };
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   const openMenuRef = useRef<HTMLDivElement>(null);
 
@@ -283,7 +305,47 @@ export default function ChatLayout({
                 </>
               )}
             </Button>
+            <Button
+              variant="ghost"
+              className="h-9 w-full justify-start gap-2 text-sm text-muted-foreground hover:text-foreground mt-1 px-3"
+            >
+              <Search size={14} />
+              Search chats
+            </Button>
           </div>
+
+          {/* ── Navigation shortcuts ── */}
+          <div className="px-3 pb-2 space-y-0.5">
+            <Link
+              href="/analizer"
+              onClick={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}
+            >
+              <div className={`flex items-center gap-3 rounded-md px-2 py-2 cursor-pointer transition-colors
+                ${ pathname === "/analizer"
+                  ? "bg-primary/10 text-primary"
+                  : "text-foreground/80 hover:bg-accent/60 hover:text-foreground"
+                }`}>
+                <Bot size={15} className="shrink-0" />
+                <span className="text-sm">Analizer</span>
+              </div>
+            </Link>
+            <Link
+              href="/agent"
+              onClick={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}
+            >
+              <div className={`flex items-center gap-3 rounded-md px-2 py-2 cursor-pointer transition-colors
+                ${ pathname === "/agent"
+                  ? "bg-primary/10 text-primary"
+                  : "text-foreground/80 hover:bg-accent/60 hover:text-foreground"
+                }`}>
+                <Hammer size={15} className="shrink-0" />
+                <span className="text-sm">Agent</span>
+              </div>
+            </Link>
+          </div>
+
+          {/* ── Divider ── */}
+          <div className="mx-3 mb-1 border-t border-border" />
 
           <div className="flex-1 overflow-y-auto px-3 space-y-1">
             {!hasLoadedChats && isLoadingChats ? (
@@ -472,41 +534,69 @@ export default function ChatLayout({
       </aside>
 
       <main className="flex max-w-full flex-1 flex-col overflow-hidden">
-        <header className="z-10 flex h-14 items-center justify-between border-b border-border bg-background px-4 shrink-0">
+        <header className="z-10 flex h-12 items-center justify-between border-b border-border bg-background/95 backdrop-blur-sm px-3 shrink-0">
+          {/* Left — menu + brand/model */}
           <div className="flex items-center">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="mr-2 h-9 w-9"
+              className={`h-8 w-8 mr-1 text-muted-foreground hover:text-foreground shrink-0 ${sidebarOpen ? "md:hidden" : ""}`}
             >
-              <Menu size={20} />
+              <Menu size={17} />
             </Button>
-            <div className="max-w-[120px] truncate select-none text-sm font-semibold sm:max-w-none">
-              DevMind
-            </div>
+
+            {/* Brand + Model selector — "DevMind Auto ∨" */}
+            <DropdownMenu>
+              <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-accent transition-colors outline-none cursor-pointer border-0 bg-transparent">
+                <span className="text-sm font-semibold text-foreground">DevMind</span>
+                <span className="text-sm font-normal text-muted-foreground">
+                  {{
+                    auto: "Auto",
+                    github: "Copilot",
+                    gemini: "Gemini",
+                    groq: "Groq",
+                    openrouter: "OpenRouter",
+                    bedrock: "Bedrock"
+                  }[selectedModel as keyof typeof Object] || "Auto"}
+                </span>
+                <ChevronDown size={13} className="text-muted-foreground mt-px" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-44 mt-1">
+                {[
+                  { id: "auto",       label: "Auto" },
+                  { id: "github",     label: "Copilot" },
+                  { id: "gemini",     label: "Gemini" },
+                  { id: "groq",       label: "Groq" },
+                  { id: "openrouter", label: "OpenRouter" },
+                  { id: "bedrock",    label: "Bedrock" },
+                ].map((m) => (
+                  <DropdownMenuItem
+                    key={m.id}
+                    onClick={() => handleModelChange(m.id)}
+                    className={`text-sm cursor-pointer ${
+                      selectedModel === m.id
+                        ? "font-medium text-foreground"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {m.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <div className="flex items-center gap-1 sm:gap-2">
-            <Link href="/analizer">
-              <Button
-                size="sm"
-                variant="ghost"
-                className="h-8 gap-1.5 px-2 text-xs font-medium text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:px-3"
-              >
-                <Bot size={13} className="shrink-0 text-primary" />
-                <span className="hidden sm:inline">Analizer</span>
-              </Button>
-            </Link>
-            <Link href="/agent">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-8 gap-1.5 bg-muted/60 px-2 text-xs font-medium text-foreground hover:bg-muted sm:px-3"
-              >
-                <Hammer size={13} className="shrink-0 text-primary" />
-                <span className="hidden sm:inline">Environment</span>
-              </Button>
-            </Link>
+
+          {/* Right — Temporary chat */}
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 px-3 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
+              onClick={() => toast.info("Temporary chat initiated (UI Placeholder)")}
+            >
+              Temporary chat
+            </Button>
           </div>
         </header>
         <div className="flex-1 overflow-hidden">{children}</div>
