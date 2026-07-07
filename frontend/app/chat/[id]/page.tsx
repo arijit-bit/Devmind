@@ -10,6 +10,15 @@ import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChatInput } from "@/components/chat-input";
+import { useTheme } from "next-themes";
+import { GlowingOrb } from "@/components/glowing-orb";
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good Morning";
+  if (hour < 17) return "Good Afternoon";
+  return "Good Evening";
+}
 
 type ChatMessage = {
   id: number;
@@ -34,6 +43,19 @@ export default function ChatSessionPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const prevMessagesLengthRef = useRef(0);
   const [selectedModel, setSelectedModel] = useState("auto");
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === "dark";
+  const [userName, setUserName] = useState("there");
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("user");
+      if (stored) {
+        const user = JSON.parse(stored);
+        if (user?.name) setUserName(user.name.split(" ")[0]);
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     const storedModel = localStorage.getItem("devmind_selected_model");
@@ -157,6 +179,44 @@ export default function ChatSessionPage() {
 
   return (
     <div className="flex flex-col h-full w-full bg-background relative selection:bg-primary/30 font-sans overflow-hidden">
+      {/* Empty State Background Blobs */}
+      {isEmpty && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+          <div style={{
+            position: "absolute",
+            width: "500px", height: "500px",
+            top: "-10%", left: "10%",
+            borderRadius: "50%",
+            background: "radial-gradient(circle, #818cf8, transparent 70%)",
+            filter: "blur(90px)",
+            opacity: isDark ? 0 : 0.3,
+            pointerEvents: "none",
+            transition: "opacity 0.3s",
+          }} />
+          <div style={{
+            position: "absolute",
+            width: "420px", height: "420px",
+            bottom: "-5%", right: "5%",
+            borderRadius: "50%",
+            background: "radial-gradient(circle, #38bdf8, transparent 70%)",
+            filter: "blur(90px)",
+            opacity: isDark ? 0 : 0.22,
+            pointerEvents: "none",
+            transition: "opacity 0.3s",
+          }} />
+          <div style={{
+            position: "absolute",
+            width: "320px", height: "320px",
+            bottom: "20%", left: "0%",
+            borderRadius: "50%",
+            background: "radial-gradient(circle, #a78bfa, transparent 70%)",
+            filter: "blur(80px)",
+            opacity: isDark ? 0 : 0.18,
+            pointerEvents: "none",
+            transition: "opacity 0.3s",
+          }} />
+        </div>
+      )}
 
       {/* Messages */}
       <div
@@ -224,26 +284,75 @@ export default function ChatSessionPage() {
       <div
         className={`transition-all duration-[800ms] ease-[cubic-bezier(0.23,1,0.32,1)] p-4 z-20
           ${isEmpty
-            ? "absolute bottom-[45%] left-0 right-0 translate-y-[50%] bg-transparent pt-0 px-3 sm:px-4"
+            ? "absolute inset-0 flex flex-col items-center justify-center bg-transparent pt-0 px-3 sm:px-4"
             : "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background/80 to-transparent pt-8 sm:pt-10 px-3 sm:px-4 pb-2 lg:pb-4 dark:via-background/95"
           }`}
       >
-        {isEmpty && (
-          <div className="flex flex-col items-center mb-6 sm:mb-8">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-primary/10 rounded-2xl flex items-center justify-center mb-4 sm:mb-5 ring-1 ring-primary/20">
-              <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 text-primary" />
+        {isEmpty ? (
+          <div className="relative z-10 flex w-full max-w-2xl flex-col items-center gap-8">
+            <GlowingOrb size={50} className="mb-6" />
+            <div className="text-center space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
+                {getGreeting()}, {userName}
+              </h1>
+              <p className="text-xl sm:text-2xl font-semibold">
+                How Can I{" "}
+                <span className="gradient-text">Assist You Today?</span>
+              </p>
             </div>
-            <h2 className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">What&apos;s on your mind?</h2>
+            <ChatInput
+              inputVal={inputVal}
+              setInputVal={setInputVal}
+              handleSend={sendMessage}
+              loading={loading || isSending}
+              className="w-full shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-2xl"
+            />
+            <div className="flex gap-2 flex-wrap justify-center">
+              {[
+                "Build a landing page",
+                "Auth flow template",
+                "API integration",
+                "Dark mode dashboard",
+              ].map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => setInputVal(suggestion)}
+                  className="suggestion-pill"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
+        ) : (
+          <ChatInput
+            inputVal={inputVal}
+            setInputVal={setInputVal}
+            handleSend={sendMessage}
+            loading={loading || isSending}
+            className="w-full max-w-4xl mx-auto shadow-none"
+          />
         )}
-        <ChatInput
-          inputVal={inputVal}
-          setInputVal={setInputVal}
-          handleSend={sendMessage}
-          loading={loading || isSending}
-          className={isEmpty ? "w-full max-w-xl mx-auto shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-2xl" : "w-full max-w-4xl mx-auto shadow-none"}
-        />
       </div>
+      <style jsx>{`
+        /* Suggestion pills */
+        .suggestion-pill {
+          padding: 6px 14px;
+          border-radius: 20px;
+          border: 1px solid var(--border);
+          background: var(--card);
+          color: var(--muted-foreground);
+          font-size: 0.75rem;
+          cursor: pointer;
+          transition: all 0.15s;
+        }
+        .suggestion-pill:hover {
+          border-color: oklch(0.55 0.18 280 / 50%);
+          color: var(--foreground);
+          background: var(--accent);
+        }
+      `}</style>
     </div>
   );
 }
