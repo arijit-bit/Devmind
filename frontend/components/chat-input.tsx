@@ -2,7 +2,13 @@
 
 import React, { useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Send, Paperclip, Brain, ImagePlus, BookOpen, Mic } from "lucide-react";
+import { Send, Paperclip, Brain, ImagePlus, BookOpen, Mic, MoreHorizontal } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface ChatInputProps {
   inputVal: string;
@@ -71,12 +77,33 @@ export function ChatInput({
             <button type="button" className="chip-btn chip-btn-icon" title="Attach">
               <Paperclip size={14} />
             </button>
-            {chips.map(({ icon: Icon, label }) => (
-              <button key={label} type="button" className="chip-btn">
-                <Icon size={13} />
-                <span className="text-xs">{label}</span>
-              </button>
-            ))}
+            
+            {/* Chips for large screens */}
+            <div className="hidden sm:flex items-center gap-1">
+              {chips.map(({ icon: Icon, label }) => (
+                <button key={label} type="button" className="chip-btn">
+                  <Icon size={13} />
+                  <span className="text-xs">{label}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Three dots for small screens */}
+            <div className="sm:hidden flex items-center">
+              <DropdownMenu>
+                <DropdownMenuTrigger className="chip-btn chip-btn-icon" title="More options">
+                  <MoreHorizontal size={14} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-48 mb-2">
+                  {chips.map(({ icon: Icon, label }) => (
+                    <DropdownMenuItem key={label} className="gap-2 cursor-pointer py-2">
+                      <Icon size={14} className="text-muted-foreground" />
+                      <span className="text-sm">{label}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
 
           {/* Right: mic + send */}

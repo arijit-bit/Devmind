@@ -61,6 +61,8 @@ export default function ChatLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [recentChatIds, setRecentChatIds] = useState<string[]>([]);
 
   const [projectIds, setProjectIds] = useState<Set<number>>(new Set());
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -116,6 +118,26 @@ export default function ChatLayout({
     if (window.innerWidth >= 768) setSidebarOpen(true);
   }, [router]);
 
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("devmind_recent_chats");
+      if (stored) setRecentChatIds(JSON.parse(stored));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (currentChatIdFromUrl) {
+      setRecentChatIds((prev) => {
+        const newIds = [
+          currentChatIdFromUrl,
+          ...prev.filter((id) => id !== currentChatIdFromUrl),
+        ].slice(0, 50);
+        localStorage.setItem("devmind_recent_chats", JSON.stringify(newIds));
+        return newIds;
+      });
+    }
+  }, [currentChatIdFromUrl]);
+
   const loadChats = useCallback(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
@@ -142,6 +164,19 @@ export default function ChatLayout({
   }, [loadChats]);
 
   const regularChats = chats.filter((c) => c.chat_type !== "agent" && !projectIds.has(c.id));
+
+  const sortedChats = [...regularChats].sort((a, b) => {
+    const idxA = recentChatIds.indexOf(String(a.id));
+    const idxB = recentChatIds.indexOf(String(b.id));
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return 0;
+  });
+
+  const filteredChats = sortedChats.filter(c => 
+    c.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -305,13 +340,6 @@ export default function ChatLayout({
                 </>
               )}
             </Button>
-            <Button
-              variant="ghost"
-              className="h-9 w-full justify-start gap-2 text-sm text-muted-foreground hover:text-foreground mt-1 px-3"
-            >
-              <Search size={14} />
-              Search chats
-            </Button>
           </div>
 
           {/* ── Navigation shortcuts ── */}
@@ -346,13 +374,32 @@ export default function ChatLayout({
 
           {/* ── Divider ── */}
           <div className="mx-3 mb-1 border-t border-border" />
+          
+          <div className="px-4 py-1.5 flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground">
+              Recent Chats
+            </span>
+          </div>
+
+          <div className="px-4 pb-2">
+            <div className="relative">
+              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search history"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 w-full rounded-md border border-border/50 bg-muted/50 pl-8 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary/50 focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all"
+              />
+            </div>
+          </div>
 
           <div className="flex-1 overflow-y-auto px-3 space-y-1">
             {!hasLoadedChats && isLoadingChats ? (
               <ChatHistoryLoading />
             ) : (
               <>
-                {regularChats.map((chat) => {
+                {filteredChats.map((chat) => {
                   const isActive = String(chat.id) === currentChatIdFromUrl;
                   const isEditing = editingId === chat.id;
                   const isMenuOpen = openMenuId === chat.id;
@@ -502,9 +549,9 @@ export default function ChatLayout({
                   );
                 })}
 
-                {regularChats.length === 0 && (
+                {filteredChats.length === 0 && (
                   <div className="py-6 text-center text-xs text-muted-foreground">
-                    No chats yet. Start one!
+                    {searchQuery ? "No matching chats." : "No chats yet. Start one!"}
                   </div>
                 )}
               </>
