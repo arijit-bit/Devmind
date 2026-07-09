@@ -5,20 +5,17 @@ import { useParams } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Send, Sparkles, MousePointerClick, Copy } from "lucide-react";
+import { MousePointerClick, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChatInput } from "@/components/chat-input";
 import { useTheme } from "next-themes";
 import { GlowingOrb } from "@/components/glowing-orb";
+import { supabase } from "@/lib/supabase";
+import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning";
-  if (hour < 17) return "Good Afternoon";
-  return "Good Evening";
-}
+
 
 type ChatMessage = {
   id: number;
@@ -36,7 +33,7 @@ export default function ChatSessionPage() {
   const { id } = useParams();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputVal, setInputVal] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [chatTitle, setChatTitle] = useState("New Chat");
@@ -46,6 +43,18 @@ export default function ChatSessionPage() {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const [userName, setUserName] = useState("there");
+  const [greeting, setGreeting] = useState("Hello");
+  const [selectedChip, setSelectedChip] = useState<string | null>(null);
+  const [isGeneratingImage, setIsGeneratingImage] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [lastImagePrompt, setLastImagePrompt] = useState<string>("");
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) setGreeting("Good Morning");
+    else if (hour >= 12 && hour < 17) setGreeting("Good Afternoon");
+    else setGreeting("Good Evening");
+  }, []);
 
   useEffect(() => {
     try {
@@ -71,6 +80,15 @@ export default function ChatSessionPage() {
   }, []);
 
   const chatId = Array.isArray(id) ? id[0] : id;
+  const [currentChatId, setCurrentChatId] = useState(chatId);
+
+  if (chatId !== currentChatId) {
+    setCurrentChatId(chatId);
+    setMessages([]);
+    setLoading(true);
+    setIsSending(false);
+    setStatusMessage("");
+  }
 
   const models = [
     { id: "auto", name: "Auto (Recommended)" },
@@ -83,11 +101,8 @@ export default function ChatSessionPage() {
 
   useEffect(() => {
     if (!chatId) return;
-    // Reset immediately so stale messages from the previous chat
-    // never bleed into this chat's state or context.
-    setMessages([]);
-    setIsSending(false);
-    setStatusMessage("");
+    
+    // Ensure loading state is active for the fetch
     setLoading(true);
     fetchWithAuth(`/chats/${chatId}/messages`)
       .then((data) => setMessages(data))
@@ -131,7 +146,19 @@ export default function ChatSessionPage() {
     setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: userMessage }]);
 
     let statusInterval: NodeJS.Timeout | undefined;
-    if (messages.length === 0) {
+    if (selectedChip === "Create Image") {
+      setIsGeneratingImage(true);
+      setImageError(null);
+      setLastImagePrompt(userMessage);
+      setStatusMessage("Warming up the AI canvas...");
+      let step = 0;
+      statusInterval = setInterval(() => {
+        step++;
+        if (step === 1) setStatusMessage("Visualizing your prompt...");
+        else if (step === 2) setStatusMessage("Generating masterpiece...");
+        else if (step === 3) setStatusMessage("Uploading to secure storage...");
+      }, 2500);
+    } else if (messages.length === 0) {
       setStatusMessage("Analyzing request...");
       let step = 0;
       statusInterval = setInterval(() => {
@@ -157,21 +184,72 @@ export default function ChatSessionPage() {
       } catch {}
     }
 
-    try {
-      const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
-        method: "POST",
-        body: JSON.stringify({ content: userMessage, selectedModel }),
-      });
-      const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
-      if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      toast.error("Error sending message: " + message);
-      setMessages((prev) => prev.filter((m) => m.content !== userMessage));
-    } finally {
-      setIsSending(false);
-      setStatusMessage("");
-      if (statusInterval) clearInterval(statusInterval);
+    if (selectedChip === "Create Image") {
+      try {
+        const response = await fetchWithAuth(`/pixazo/generate`, {
+          method: "POST",
+          body: JSON.stringify({ prompt: userMessage }),
+        });
+        
+        if (!response.imageUrl) throw new Error("No image URL returned from generator");
+
+        setStatusMessage("Fetching generated image...");
+        const imgRes = await fetch(response.imageUrl);
+        const blob = await imgRes.blob();
+
+        setStatusMessage("Saving to storage...");
+        const fileName = `images/${chatId}/${Date.now()}.png`;
+        const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
+          contentType: "image/png",
+          upsert: true,
+        });
+        
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+        const publicUrl = publicUrlData.publicUrl;
+
+        const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ 
+            content: userMessage, 
+            skipAI: true, 
+            aiContent: `![Generated Image](${publicUrl})` 
+          }),
+        });
+
+        const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
+        if (aiResponse) {
+          aiResponse.usedModel = "flux-schnell";
+          setMessages((prev) => [...prev, aiResponse]);
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Unknown error";
+        setImageError("Image generation failed: " + message);
+        setMessages((prev) => prev.filter((m) => m.content !== userMessage));
+      } finally {
+        setIsGeneratingImage(false);
+        setIsSending(false);
+        setStatusMessage("");
+        if (statusInterval) clearInterval(statusInterval);
+      }
+    } else {
+      try {
+        const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ content: userMessage, selectedModel }),
+        });
+        const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
+        if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Unknown error";
+        toast.error("Error sending message: " + message);
+        setMessages((prev) => prev.filter((m) => m.content !== userMessage));
+      } finally {
+        setIsSending(false);
+        setStatusMessage("");
+        if (statusInterval) clearInterval(statusInterval);
+      }
     }
   };
 
@@ -266,16 +344,38 @@ export default function ChatSessionPage() {
           </div>
         ))}
 
+        {/* Image error state — shown even after isSending stops */}
+        {imageError && !isSending && (
+          <div className="mx-auto flex w-full max-w-4xl flex-col space-y-1 items-start">
+            <div className="px-4 sm:px-5 lg:px-6 mt-4">
+              <ImageGenerationSkeleton
+                isLoading={false}
+                error={imageError}
+                onRetry={() => {
+                  setImageError(null);
+                  setInputVal(lastImagePrompt);
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         {isSending && (
           <div className="mx-auto flex w-full max-w-4xl flex-col space-y-1 items-start">
-            <div className="flex w-full max-w-full items-center gap-3 px-2 py-4 text-sm text-muted-foreground">
-              <div className="flex space-x-1.5">
-                <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-                <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-                <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce"></div>
+            {isGeneratingImage ? (
+              <div className="px-4 sm:px-5 lg:px-6 mt-4">
+                <ImageGenerationSkeleton isLoading={true} />
               </div>
-              {statusMessage && <span className="text-xs font-medium animate-pulse">{statusMessage}</span>}
-            </div>
+            ) : (
+              <div className="flex w-full max-w-full items-center gap-3 px-2 py-4 text-sm text-muted-foreground">
+                <div className="flex space-x-1.5">
+                  <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+                  <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+                  <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce"></div>
+                </div>
+                {statusMessage && <span className="text-xs font-medium animate-pulse">{statusMessage}</span>}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -293,7 +393,7 @@ export default function ChatSessionPage() {
             <GlowingOrb size={50} className="mb-6" />
             <div className="text-center space-y-2">
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-                {getGreeting()}, {userName}
+                {greeting}, {userName}
               </h1>
               <p className="text-xl sm:text-2xl font-semibold">
                 How Can I{" "}
@@ -305,6 +405,8 @@ export default function ChatSessionPage() {
               setInputVal={setInputVal}
               handleSend={sendMessage}
               loading={loading || isSending}
+              selectedChip={selectedChip}
+              setSelectedChip={setSelectedChip}
               className="w-full shadow-[0_8px_24px_rgba(15,23,42,0.06)] dark:shadow-2xl"
             />
             <div className="flex gap-2 flex-wrap justify-center">
@@ -331,6 +433,8 @@ export default function ChatSessionPage() {
             setInputVal={setInputVal}
             handleSend={sendMessage}
             loading={loading || isSending}
+            selectedChip={selectedChip}
+            setSelectedChip={setSelectedChip}
             className="w-full max-w-4xl mx-auto shadow-none"
           />
         )}

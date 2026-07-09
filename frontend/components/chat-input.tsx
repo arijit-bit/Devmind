@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Send, Paperclip, Brain, ImagePlus, BookOpen, Mic, MoreHorizontal } from "lucide-react";
+import { Send, Paperclip, Brain, ImagePlus, BookOpen, Mic, MoreHorizontal, X } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,8 @@ interface ChatInputProps {
   loading: boolean;
   className?: string;
   autoFocus?: boolean;
+  selectedChip?: string | null;
+  setSelectedChip?: (val: string | null) => void;
 }
 
 export function ChatInput({
@@ -26,7 +28,12 @@ export function ChatInput({
   loading,
   className = "",
   autoFocus = true,
+  selectedChip: externalSelectedChip,
+  setSelectedChip: externalSetSelectedChip,
 }: ChatInputProps) {
+  const [internalSelectedChip, setInternalSelectedChip] = useState<string | null>(null);
+  const selectedChip = externalSelectedChip !== undefined ? externalSelectedChip : internalSelectedChip;
+  const setSelectedChip = externalSetSelectedChip || setInternalSelectedChip;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-resize textarea
@@ -80,24 +87,57 @@ export function ChatInput({
             
             {/* Chips for large screens */}
             <div className="hidden sm:flex items-center gap-1">
-              {chips.map(({ icon: Icon, label }) => (
-                <button key={label} type="button" className="chip-btn">
-                  <Icon size={13} />
-                  <span className="text-xs">{label}</span>
-                </button>
-              ))}
+              {chips.map(({ icon: Icon, label }) => {
+                const isSelected = selectedChip === label;
+                return (
+                  <button 
+                    key={label} 
+                    type="button" 
+                    className={`chip-btn ${isSelected ? "selected-chip" : ""}`}
+                    onClick={() => setSelectedChip(isSelected ? null : label)}
+                  >
+                    <Icon size={13} />
+                    <span className="text-xs">{label}</span>
+                    {isSelected && (
+                      <span className="ml-0.5 rounded-full hover:bg-background/20 p-0.5 inline-flex items-center justify-center">
+                        <X size={11} strokeWidth={2.5} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Three dots for small screens */}
             <div className="sm:hidden flex items-center">
+              {selectedChip && (
+                <button 
+                  type="button" 
+                  className="chip-btn selected-chip mr-1"
+                  onClick={() => setSelectedChip(null)}
+                >
+                  {(() => {
+                    const Icon = chips.find(c => c.label === selectedChip)?.icon;
+                    return Icon ? <Icon size={13} /> : null;
+                  })()}
+                  <span className="text-xs">{selectedChip}</span>
+                  <span className="ml-0.5 rounded-full hover:bg-background/20 p-0.5 inline-flex items-center justify-center">
+                    <X size={11} strokeWidth={2.5} />
+                  </span>
+                </button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger className="chip-btn chip-btn-icon" title="More options">
                   <MoreHorizontal size={14} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-48 mb-2">
                   {chips.map(({ icon: Icon, label }) => (
-                    <DropdownMenuItem key={label} className="gap-2 cursor-pointer py-2">
-                      <Icon size={14} className="text-muted-foreground" />
+                    <DropdownMenuItem 
+                      key={label} 
+                      className={`gap-2 cursor-pointer py-2 ${selectedChip === label ? "bg-accent text-accent-foreground" : ""}`}
+                      onClick={() => setSelectedChip(selectedChip === label ? null : label)}
+                    >
+                      <Icon size={14} className={selectedChip === label ? "" : "text-muted-foreground"} />
                       <span className="text-sm">{label}</span>
                     </DropdownMenuItem>
                   ))}
@@ -193,6 +233,28 @@ export function ChatInput({
         }
         .chip-btn-icon {
           padding: 5px 8px;
+        }
+
+        .selected-chip {
+          background: oklch(0.5 0.22 280 / 15%) !important;
+          border-color: oklch(0.5 0.22 280 / 50%) !important;
+          color: oklch(0.5 0.22 280) !important;
+          animation: pulse-glow-light 2s infinite alternate;
+        }
+        :global(.dark) .selected-chip {
+          background: oklch(0.7 0.15 280 / 20%) !important;
+          border-color: oklch(0.7 0.15 280 / 60%) !important;
+          color: oklch(0.7 0.15 280) !important;
+          animation: pulse-glow-dark 2s infinite alternate;
+        }
+
+        @keyframes pulse-glow-light {
+          0% { box-shadow: 0 0 4px oklch(0.5 0.22 280 / 30%), inset 0 0 2px oklch(0.5 0.22 280 / 10%); }
+          100% { box-shadow: 0 0 12px oklch(0.5 0.22 280 / 60%), inset 0 0 6px oklch(0.5 0.22 280 / 30%); }
+        }
+        @keyframes pulse-glow-dark {
+          0% { box-shadow: 0 0 6px oklch(0.7 0.15 280 / 30%), inset 0 0 2px oklch(0.7 0.15 280 / 10%); }
+          100% { box-shadow: 0 0 16px oklch(0.7 0.15 280 / 60%), inset 0 0 6px oklch(0.7 0.15 280 / 30%); }
         }
 
         /* Send button */

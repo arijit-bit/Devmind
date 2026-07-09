@@ -7,8 +7,10 @@ import { fetchWithAuth } from "@/lib/api";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/chat-input";
+import { Sparkles } from "lucide-react";
 import { useBuilder } from "./builder-context";
 import { GlowingOrb } from "@/components/glowing-orb";
+import { supabase } from "@/lib/supabase";
 
 const models = [
   { id: "auto", name: "Auto (Recommended)", icon: "⚡" },
@@ -19,12 +21,7 @@ const models = [
   { id: "bedrock", name: "Bedrock", icon: "🪨" },
 ];
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning";
-  if (hour < 17) return "Good Afternoon";
-  return "Good Evening";
-}
+
 
 export default function ChatIndexPage() {
   const [inputVal, setInputVal] = useState("");
@@ -32,6 +29,15 @@ export default function ChatIndexPage() {
   const [statusMessage, setStatusMessage] = useState("");
   const [selectedModel, setSelectedModel] = useState("auto");
   const [userName, setUserName] = useState("there");
+  const [greeting, setGreeting] = useState("Hello");
+  const [selectedChip, setSelectedChip] = useState<string | null>(null);
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) setGreeting("Good Morning");
+    else if (hour >= 12 && hour < 17) setGreeting("Good Afternoon");
+    else setGreeting("Good Evening");
+  }, []);
 
   useEffect(() => {
     const storedModel = localStorage.getItem("devmind_selected_model");
@@ -66,16 +72,28 @@ export default function ChatIndexPage() {
     e?.preventDefault();
     if (!inputVal.trim()) return;
     setLoading(true);
-    setStatusMessage("Analyzing request...");
 
     let step = 0;
-    const statusInterval: NodeJS.Timeout = setInterval(() => {
-      step++;
-      if (step === 1) setStatusMessage("Selecting model...");
-      else if (step === 2) setStatusMessage("Creating chat...");
-      else if (step === 3) setStatusMessage("Fetching answer...");
-      else clearInterval(statusInterval);
-    }, 900);
+    let statusInterval: NodeJS.Timeout;
+    
+    if (selectedChip === "Create Image") {
+      setStatusMessage("Warming up the AI canvas...");
+      statusInterval = setInterval(() => {
+        step++;
+        if (step === 1) setStatusMessage("Visualizing your prompt...");
+        else if (step === 2) setStatusMessage("Generating masterpiece...");
+        else if (step === 3) setStatusMessage("Uploading to secure storage...");
+      }, 2500);
+    } else {
+      setStatusMessage("Analyzing request...");
+      statusInterval = setInterval(() => {
+        step++;
+        if (step === 1) setStatusMessage("Selecting model...");
+        else if (step === 2) setStatusMessage("Creating chat...");
+        else if (step === 3) setStatusMessage("Fetching answer...");
+        else clearInterval(statusInterval);
+      }, 900);
+    }
 
     try {
       const chat = await fetchWithAuth("/chats", {
@@ -86,10 +104,43 @@ export default function ChatIndexPage() {
         }),
       });
 
-      await fetchWithAuth(`/chats/${chat.id}/messages`, {
-        method: "POST",
-        body: JSON.stringify({ content: inputVal, selectedModel }),
-      });
+      if (selectedChip === "Create Image") {
+        const response = await fetchWithAuth(`/pixazo/generate`, {
+          method: "POST",
+          body: JSON.stringify({ prompt: inputVal }),
+        });
+        
+        if (!response.imageUrl) throw new Error("No image URL returned from generator");
+
+        setStatusMessage("Fetching generated image...");
+        const imgRes = await fetch(response.imageUrl);
+        const blob = await imgRes.blob();
+
+        setStatusMessage("Saving to storage...");
+        const fileName = `images/${chat.id}/${Date.now()}.png`;
+        const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
+          contentType: "image/png",
+          upsert: true,
+        });
+        
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+        
+        await fetchWithAuth(`/chats/${chat.id}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ 
+            content: inputVal, 
+            skipAI: true, 
+            aiContent: `![Generated Image](${publicUrlData.publicUrl})` 
+          }),
+        });
+      } else {
+        await fetchWithAuth(`/chats/${chat.id}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ content: inputVal, selectedModel }),
+        });
+      }
 
       if (isBuilderMode) {
         addProjectChatId(chat.id);
@@ -151,12 +202,23 @@ export default function ChatIndexPage() {
       {/* Loading overlay */}
       {loading && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/80 backdrop-blur-md">
-          <div className="mb-4 flex items-center justify-center gap-2">
-            <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.3s]"></div>
-            <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.15s]"></div>
-            <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking"></div>
-          </div>
-          <p className="text-sm font-medium text-foreground animate-pulse">{statusMessage}</p>
+          {selectedChip === "Create Image" ? (
+            <div className="flex flex-col items-center justify-center space-y-4">
+              <div className="relative w-full max-w-[320px] sm:max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-primary/5 border border-primary/10 animate-pulse flex flex-col items-center justify-center shadow-sm">
+                <Sparkles className="h-10 w-10 text-primary/40 animate-bounce mb-4" />
+                <span className="text-sm font-medium text-primary/60 tracking-wide">{statusMessage}</span>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mb-4 flex items-center justify-center gap-2">
+                <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.3s]"></div>
+                <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.15s]"></div>
+                <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking"></div>
+              </div>
+              <p className="text-sm font-medium text-foreground animate-pulse">{statusMessage}</p>
+            </>
+          )}
         </div>
       )}
 
@@ -168,7 +230,7 @@ export default function ChatIndexPage() {
         {/* Greeting */}
         <div className="text-center space-y-2">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-            {getGreeting()}, {userName}
+            {greeting}, {userName}
           </h1>
           <p className="text-xl sm:text-2xl font-semibold">
             How Can I{" "}
@@ -182,6 +244,8 @@ export default function ChatIndexPage() {
           setInputVal={setInputVal}
           handleSend={handleSend}
           loading={loading}
+          selectedChip={selectedChip}
+          setSelectedChip={setSelectedChip}
           className="w-full"
         />
 
