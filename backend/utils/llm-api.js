@@ -1,4 +1,4 @@
-const callGroq = async (prompt) => {
+const callGroq = async (prompt, options = {}) => {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -8,7 +8,7 @@ const callGroq = async (prompt) => {
         body: JSON.stringify({
             model: "llama-3.1-8b-instant",
             messages: [{ role: "user", content: prompt }],
-            max_tokens: 4096
+            max_tokens: options.maxTokens || 4096
         })
     });
     if (!response.ok) throw new Error("Groq API returned " + response.status);
@@ -16,7 +16,7 @@ const callGroq = async (prompt) => {
     return data.choices[0].message.content;
 };
 
-const callOpenRouter = async (prompt) => {
+const callOpenRouter = async (prompt, options = {}) => {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -26,7 +26,7 @@ const callOpenRouter = async (prompt) => {
         body: JSON.stringify({
             model: "openai/gpt-3.5-turbo",
             messages: [{ role: "user", content: prompt }],
-            max_tokens: 4096
+            max_tokens: options.maxTokens || 4096
         })
     });
     if (!response.ok) throw new Error("OpenRouter API returned " + response.status);
@@ -34,54 +34,27 @@ const callOpenRouter = async (prompt) => {
     return data.choices[0].message.content;
 };
 
-const callGitHubModels = async (prompt) => {
-    const token = process.env.GITHUB_TOKEN?.trim();
-    if (!token) {
-        throw new Error("GITHUB_TOKEN environment variable is not configured");
-    }
-    const model = process.env.GITHUB_MODELS_MODEL?.trim() || "openai/gpt-4o-mini";
-
-    const response = await fetch("https://models.github.ai/inference/chat/completions", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/vnd.github+json",
-            "Authorization": `Bearer ${token}`,
-            "X-GitHub-Api-Version": "2026-03-10"
-        },
-        body: JSON.stringify({
-            model,
-            messages: [
-                { role: "system", content: "You are DevMind, a precise software engineering assistant." },
-                { role: "user", content: prompt }
-            ]
-        })
-    });
-
-    if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`GitHub Models API returned ${response.status}${errorText ? `: ${errorText}` : ""}`);
-    }
-
-    const data = await response.json();
-    const text = data?.choices?.[0]?.message?.content;
-    if (!text) throw new Error("Empty GitHub Models response");
-    return text;
-};
-
-const callGemini = async (prompt) => {
+const callGemini = async (prompt, options = {}) => {
     // Assuming you have @google/genai installed in backend since it was in chats.js
     const { GoogleGenAI } = require("@google/genai");
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const geminiResult = await ai.models.generateContent({
+    const request = {
         model: "gemini-2.5-flash",
         contents: prompt,
-    });
+    };
+
+    if (options.maxTokens && options.maxTokens >= 32) {
+        request.config = {
+            maxOutputTokens: options.maxTokens,
+        };
+    }
+
+    const geminiResult = await ai.models.generateContent(request);
     if (!geminiResult.text) throw new Error("Empty Gemini response");
     return geminiResult.text;
 };
 
-const callBedrock = async (prompt) => {
+const callBedrock = async (prompt, options = {}) => {
     const apiKey = process.env.BEDROCK_API_KEY?.trim();
     if (!apiKey) {
         throw new Error("BEDROCK_API_KEY environment variable is not configured");
@@ -99,7 +72,10 @@ const callBedrock = async (prompt) => {
                     role: "user",
                     content: [{ text: prompt }]
                 }
-            ]
+            ],
+            inferenceConfig: {
+                maxTokens: options.maxTokens || 4096
+            }
         })
     });
     if (!response.ok) {
@@ -120,11 +96,10 @@ const callBedrock = async (prompt) => {
 };
 
 const apis = [
-    { name: "openrouter", fn: callOpenRouter },
-    { name: "gemini", fn: callGemini },
-    { name: "bedrock", fn: callBedrock },
-    { name: "groq", fn: callGroq },
-    { name: "github", fn: callGitHubModels }
+    { name: "openrouter", fn: callOpenRouter, envVars: ["OPENROUTER_API_KEY"] },
+    { name: "gemini", fn: callGemini, envVars: ["GEMINI_API_KEY"] },
+    { name: "bedrock", fn: callBedrock, envVars: ["BEDROCK_API_KEY"] },
+    { name: "groq", fn: callGroq, envVars: ["GROQ_API_KEY"] }
 ];
 
 let currentApiIndex = 0;
@@ -180,6 +155,56 @@ const generateLLMResponse = async (prompt, targetModel = 'auto') => {
     throw new Error(`Unable to process request\nPlease try after some time\n\nList of failures:\n${failureLog.join("\n")}`);
 };
 
+const checkLLMHealth = async () => {
+    const prompt = "Reply with only the word ok.";
+    const startedAt = Date.now();
+
+    const providers = await Promise.all(apis.map(async (api) => {
+        const missingEnv = api.envVars.filter((envVar) => !process.env[envVar]?.trim());
+        if (missingEnv.length) {
+            return {
+                name: api.name,
+                status: "not_configured",
+                latencyMs: 0,
+                missingEnv,
+            };
+        }
+
+        const providerStart = Date.now();
+        try {
+            await api.fn(prompt, { maxTokens: 16 });
+            return {
+                name: api.name,
+                status: "ok",
+                latencyMs: Date.now() - providerStart,
+            };
+        } catch (error) {
+            return {
+                name: api.name,
+                status: "error",
+                latencyMs: Date.now() - providerStart,
+                message: error.message,
+            };
+        }
+    }));
+
+    const available = providers.filter((provider) => provider.status === "ok").length;
+    const configured = providers.filter((provider) => provider.status !== "not_configured").length;
+
+    return {
+        status: available > 0 ? "ok" : "error",
+        api: "llm-fallback",
+        latencyMs: Date.now() - startedAt,
+        summary: {
+            available,
+            configured,
+            total: providers.length,
+        },
+        providers,
+    };
+};
+
 module.exports = {
-    generateLLMResponse
+    generateLLMResponse,
+    checkLLMHealth
 };

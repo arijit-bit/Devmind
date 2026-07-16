@@ -1,6 +1,21 @@
 const express = require('express');
 const router = express.Router();
-const { generateLLMResponse } = require('../utils/llm-api');
+const { generateLLMResponse, checkLLMHealth } = require('../utils/llm-api');
+
+// GET /api/llm/health
+router.get('/health', async (req, res) => {
+    try {
+        const health = await checkLLMHealth();
+        res.status(health.status === "ok" ? 200 : 503).json(health);
+    } catch (error) {
+        console.error('[LLM Health Error]:', error.message);
+        res.status(503).json({
+            status: "error",
+            api: "llm-fallback",
+            message: error.message
+        });
+    }
+});
 
 // POST /api/llm/generate
 router.post('/generate', async (req, res) => {

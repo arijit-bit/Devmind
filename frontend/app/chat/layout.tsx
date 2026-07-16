@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { ChatHistoryLoading } from "@/components/chat-history-loading";
 import { SettingsModal } from "@/components/settings-modal";
+import { llmModels, modelLabels, normalizeLLMModel } from "@/lib/llm-models";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -77,16 +78,18 @@ export default function ChatLayout({
   const [selectedModel, setSelectedModel] = useState("auto");
 
   useEffect(() => {
-    const storedModel = localStorage.getItem("devmind_selected_model");
-    if (storedModel) {
-      setSelectedModel(storedModel);
+    const normalizedModel = normalizeLLMModel(localStorage.getItem("devmind_selected_model"));
+    setSelectedModel(normalizedModel);
+    if (localStorage.getItem("devmind_selected_model") !== normalizedModel) {
+      localStorage.setItem("devmind_selected_model", normalizedModel);
     }
   }, []);
 
   const handleModelChange = (modelId: string) => {
-    setSelectedModel(modelId);
-    localStorage.setItem("devmind_selected_model", modelId);
-    window.dispatchEvent(new CustomEvent("devmind_model_changed", { detail: modelId }));
+    const normalizedModel = normalizeLLMModel(modelId);
+    setSelectedModel(normalizedModel);
+    localStorage.setItem("devmind_selected_model", normalizedModel);
+    window.dispatchEvent(new CustomEvent("devmind_model_changed", { detail: normalizedModel }));
   };
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   const openMenuRef = useRef<HTMLDivElement>(null);
@@ -598,26 +601,12 @@ export default function ChatLayout({
               <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 hover:bg-accent transition-colors outline-none cursor-pointer border-0 bg-transparent">
                 <span className="text-sm font-semibold text-foreground">DevMind</span>
                 <span className="text-sm font-normal text-muted-foreground">
-                  {({
-                    auto: "Auto",
-                    github: "Copilot",
-                    gemini: "Gemini",
-                    groq: "Groq",
-                    openrouter: "OpenRouter",
-                    bedrock: "Bedrock"
-                  } as Record<string, string>)[selectedModel] || "Auto"}
+                  {modelLabels[selectedModel] || "Auto"}
                 </span>
                 <ChevronDown size={13} className="text-muted-foreground mt-px" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-44 mt-1">
-                {[
-                  { id: "auto",       label: "Auto" },
-                  { id: "github",     label: "Copilot" },
-                  { id: "gemini",     label: "Gemini" },
-                  { id: "groq",       label: "Groq" },
-                  { id: "openrouter", label: "OpenRouter" },
-                  { id: "bedrock",    label: "Bedrock" },
-                ].map((m) => (
+                {llmModels.map((m) => (
                   <DropdownMenuItem
                     key={m.id}
                     onClick={() => handleModelChange(m.id)}

@@ -11,17 +11,7 @@ import { Sparkles } from "lucide-react";
 import { useBuilder } from "./builder-context";
 import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
-
-const models = [
-  { id: "auto", name: "Auto (Recommended)", icon: "⚡" },
-  { id: "github", name: "Copilot", icon: "🤖" },
-  { id: "gemini", name: "Gemini", icon: "✨" },
-  { id: "groq", name: "Groq", icon: "🚀" },
-  { id: "openrouter", name: "OpenRouter", icon: "🔀" },
-  { id: "bedrock", name: "Bedrock", icon: "🪨" },
-];
-
-
+import { normalizeLLMModel } from "@/lib/llm-models";
 
 export default function ChatIndexPage() {
   const [inputVal, setInputVal] = useState("");
@@ -40,12 +30,15 @@ export default function ChatIndexPage() {
   }, []);
 
   useEffect(() => {
-    const storedModel = localStorage.getItem("devmind_selected_model");
-    if (storedModel) setSelectedModel(storedModel);
+    const normalizedModel = normalizeLLMModel(localStorage.getItem("devmind_selected_model"));
+    setSelectedModel(normalizedModel);
+    if (localStorage.getItem("devmind_selected_model") !== normalizedModel) {
+      localStorage.setItem("devmind_selected_model", normalizedModel);
+    }
 
     const handleModelChanged = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
-      setSelectedModel(customEvent.detail);
+      setSelectedModel(normalizeLLMModel(customEvent.detail));
     };
 
     window.addEventListener("devmind_model_changed", handleModelChanged);
@@ -65,8 +58,6 @@ export default function ChatIndexPage() {
       }
     } catch {}
   }, []);
-
-  const selectedModelObj = models.find((m) => m.id === selectedModel) ?? models[0];
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();

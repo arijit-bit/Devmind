@@ -14,6 +14,7 @@ import { useTheme } from "next-themes";
 import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
 import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
+import { normalizeLLMModel } from "@/lib/llm-models";
 
 
 
@@ -67,12 +68,15 @@ export default function ChatSessionPage() {
   }, []);
 
   useEffect(() => {
-    const storedModel = localStorage.getItem("devmind_selected_model");
-    if (storedModel) setSelectedModel(storedModel);
+    const normalizedModel = normalizeLLMModel(localStorage.getItem("devmind_selected_model"));
+    setSelectedModel(normalizedModel);
+    if (localStorage.getItem("devmind_selected_model") !== normalizedModel) {
+      localStorage.setItem("devmind_selected_model", normalizedModel);
+    }
 
     const handleModelChanged = (e: Event) => {
       const customEvent = e as CustomEvent<string>;
-      setSelectedModel(customEvent.detail);
+      setSelectedModel(normalizeLLMModel(customEvent.detail));
     };
 
     window.addEventListener("devmind_model_changed", handleModelChanged);
@@ -89,15 +93,6 @@ export default function ChatSessionPage() {
     setIsSending(false);
     setStatusMessage("");
   }
-
-  const models = [
-    { id: "auto", name: "Auto (Recommended)" },
-    { id: "github", name: "Copilot" },
-    { id: "gemini", name: "Gemini" },
-    { id: "groq", name: "Groq" },
-    { id: "openrouter", name: "OpenRouter" },
-    { id: "bedrock", name: "Bedrock" }
-  ];
 
   useEffect(() => {
     if (!chatId) return;

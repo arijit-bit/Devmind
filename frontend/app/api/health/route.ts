@@ -1,38 +1,39 @@
 /**
- * app/api/health/route.ts — API Health Check Endpoint
+ * app/api/health/route.ts - API Health Check Endpoint
  *
- * Makes a test call through the configured LLM fallback service.
- * Useful for debugging deployment issues and monitoring API availability.
- *
- * Response:
- *   200 → { status: "ok", api: "llm-fallback", latencyMs: number }
- *   503 → { status: "error", message: string }
+ * Proxies the backend LLM health endpoint so the frontend can report
+ * provider-by-provider status using the same path in local and deployed builds.
  */
 
-import { CallAPI } from "@/lib/llm-fallback";
-
-/**
- * GET /api/health — Check LLM service connectivity.
- *
- * Sends a simple "ping" request through the fallback chain and measures
- * the round-trip time.
- */
 export async function GET(): Promise<Response> {
     const startTime = Date.now();
+    const backendUrl =
+        process.env.BACKEND_URL ||
+        process.env.NEXT_PUBLIC_BACKEND_URL ||
+        "http://localhost:3001";
 
     try {
-        // Make a quick test call to the global AI API
-        await CallAPI("ping");
-
+        const response = await fetch(`${backendUrl}/api/llm/health`, {
+            method: "GET",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            cache: "no-store",
+        });
         const latencyMs = Date.now() - startTime;
+        const data = await response.json().catch(() => ({}));
 
         return new Response(
             JSON.stringify({
-                status: "ok",
+                status: response.ok ? "ok" : "error",
                 api: "llm-fallback",
                 latencyMs,
+                backend: data,
             }),
-            { status: 200, headers: { "Content-Type": "application/json" } }
+            {
+                status: response.ok ? 200 : 503,
+                headers: { "Content-Type": "application/json" },
+            }
         );
     } catch (error: unknown) {
         const latencyMs = Date.now() - startTime;

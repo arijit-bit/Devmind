@@ -49,11 +49,25 @@ const authRoutes = require('./routes/auth');
 const chatsRoutes = require('./routes/chats');
 const llmRoutes = require('./routes/llm');
 const pixazoRoutes = require('./routes/pixazo');
+const { checkLLMHealth } = require('./utils/llm-api');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/chats', chatsRoutes);
 app.use('/api/llm', llmRoutes);
 app.use('/api/pixazo', pixazoRoutes);
+
+app.get('/api/health', async (req, res) => {
+  try {
+    const health = await checkLLMHealth();
+    res.status(health.status === 'ok' ? 200 : 503).json(health);
+  } catch (error) {
+    res.status(503).json({
+      status: 'error',
+      api: 'llm-fallback',
+      message: error.message,
+    });
+  }
+});
 
 app.get('/', (req, res) => {
   res.send('DevMind API is running');

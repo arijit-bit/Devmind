@@ -20,7 +20,7 @@ Devmind_fs_project/
 - Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui
 - Backend: Node.js, Express 5, JWT auth, bcrypt
 - Database: MongoDB (Mongoose)
-- AI: GitHub Models (GPT-4o Mini), OpenRouter, Gemini, Bedrock, and Groq
+- AI: OpenRouter, Gemini, Bedrock, and Groq
 
 ## Features
 
@@ -64,7 +64,6 @@ MONGO_URI=your_mongodb_connection_string
 GEMINI_API_KEY=your_gemini_api_key
 GROQ_API_KEY=your_groq_api_key
 OPENROUTER_API_KEY=your_openrouter_api_key
-GITHUB_TOKEN=your_github_models_token
 BEDROCK_API_KEY=your_bedrock_api_key
 ```
 
@@ -141,6 +140,7 @@ Authorization: Bearer <jwt_token>
 - `POST /api/chat` - Streaming chat response orchestration
 - `POST /api/agents` - Parallel multi-agent analysis
 - `GET /api/health` - AI provider health check
+- `GET /api/llm/health` - Backend LLM provider health check
 
 ## Database
 
