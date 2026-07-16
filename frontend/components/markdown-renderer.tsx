@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { HTMLAttributes, ReactNode } from "react";
-import { Check, Copy, Download, Sparkles } from "lucide-react";
+import type { ComponentPropsWithoutRef, HTMLAttributes, ReactNode } from "react";
+import { Check, Copy, Download } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeHighlight from "rehype-highlight";
+import { ImageLoadingFrame } from "@/components/image-loading-frame";
 import "katex/dist/katex.min.css";
 import "highlight.js/styles/github-dark.css";
 
@@ -148,38 +149,29 @@ function extractTextFromNode(node?: MarkdownAstNode): string {
 }
 
 // Module-level cache — survives re-renders but not page navigations
-const loadedImageUrls = new Set<string>();
+type MarkdownImageProps = ComponentPropsWithoutRef<"img">;
 
-function MarkdownImage({ src, alt, ...props }: any) {
-  // Start already-loaded if the browser has cached this URL
-  const [isLoading, setIsLoading] = useState<boolean>(
-    () => (src ? !loadedImageUrls.has(src) : false)
-  );
+function MarkdownImage({ src, alt }: MarkdownImageProps) {
+  const imageSrc = typeof src === "string" ? src : undefined;
 
   return (
-    <span className="group relative inline-block my-4 w-[512px] max-w-full overflow-hidden rounded-2xl border border-border/50 shadow-md bg-muted/10">
-      {isLoading && (
-        <span className="absolute inset-0 z-10 flex items-center justify-center bg-primary/5 animate-pulse">
-          <Sparkles className="h-10 w-10 text-primary/40 animate-bounce" />
-        </span>
-      )}
-      <img
-        src={src}
-        alt={alt}
-        onLoad={() => {
-          if (src) loadedImageUrls.add(src);
-          setIsLoading(false);
-        }}
-        onError={() => setIsLoading(false)}
-        className={`block w-full h-auto transition-opacity duration-300 ${isLoading ? "opacity-0 aspect-square" : "opacity-100"}`}
-        {...props}
-      />
-      {src && (
+    <ImageLoadingFrame
+      src={imageSrc}
+      alt={alt || "Generated image"}
+      aspectRatio="1 / 1"
+      className="group my-4"
+      loadingText="Almost there..."
+      error={!imageSrc ? "Image couldn't be loaded" : null}
+      width={512}
+      maxWidth="100%"
+      objectFit="cover"
+    >
+      {imageSrc && (
         <button
           onClick={async (e) => {
             e.preventDefault();
             try {
-              const response = await fetch(src);
+              const response = await fetch(imageSrc);
               const blob = await response.blob();
               const url = window.URL.createObjectURL(blob);
               const a = document.createElement("a");
@@ -199,7 +191,7 @@ function MarkdownImage({ src, alt, ...props }: any) {
           <Download className="h-4 w-4" />
         </button>
       )}
-    </span>
+    </ImageLoadingFrame>
   );
 }
 
@@ -333,8 +325,8 @@ const MARKDOWN_COMPONENTS = {
   em({ children }: { children?: ReactNode }) {
     return <em className="italic text-foreground/80">{children}</em>;
   },
-  img({ src, alt, ...props }: any) {
-    return <MarkdownImage src={src} alt={alt} {...props} />;
+  img(props: MarkdownImageProps) {
+    return <MarkdownImage {...props} />;
   },
 } as const;
 

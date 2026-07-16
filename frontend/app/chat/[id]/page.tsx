@@ -145,13 +145,12 @@ export default function ChatSessionPage() {
       setIsGeneratingImage(true);
       setImageError(null);
       setLastImagePrompt(userMessage);
-      setStatusMessage("Warming up the AI canvas...");
+      setStatusMessage("Creating image...");
       let step = 0;
       statusInterval = setInterval(() => {
         step++;
-        if (step === 1) setStatusMessage("Visualizing your prompt...");
-        else if (step === 2) setStatusMessage("Generating masterpiece...");
-        else if (step === 3) setStatusMessage("Uploading to secure storage...");
+        if (step === 1) setStatusMessage("Generating image...");
+        else if (step === 2) setStatusMessage("Almost there...");
       }, 2500);
     } else if (messages.length === 0) {
       setStatusMessage("Analyzing request...");
@@ -183,16 +182,16 @@ export default function ChatSessionPage() {
       try {
         const response = await fetchWithAuth(`/pixazo/generate`, {
           method: "POST",
-          body: JSON.stringify({ prompt: userMessage }),
+          body: JSON.stringify({ prompt: userMessage, targetModel: selectedModel }),
         });
         
         if (!response.imageUrl) throw new Error("No image URL returned from generator");
 
-        setStatusMessage("Fetching generated image...");
+        setStatusMessage("Fetching image...");
         const imgRes = await fetch(response.imageUrl);
         const blob = await imgRes.blob();
 
-        setStatusMessage("Saving to storage...");
+        setStatusMessage("Almost there...");
         const fileName = `images/${chatId}/${Date.now()}.png`;
         const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
           contentType: "image/png",
@@ -203,13 +202,14 @@ export default function ChatSessionPage() {
 
         const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
         const publicUrl = publicUrlData.publicUrl;
+        const caption = response.caption || "Here is your generated image.";
 
         const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
           method: "POST",
           body: JSON.stringify({ 
             content: userMessage, 
             skipAI: true, 
-            aiContent: `![Generated Image](${publicUrl})` 
+            aiContent: `![Generated image](${publicUrl})\n\n${caption}` 
           }),
         });
 
@@ -359,7 +359,10 @@ export default function ChatSessionPage() {
           <div className="mx-auto flex w-full max-w-4xl flex-col space-y-1 items-start">
             {isGeneratingImage ? (
               <div className="px-4 sm:px-5 lg:px-6 mt-4">
-                <ImageGenerationSkeleton isLoading={true} />
+                <ImageGenerationSkeleton
+                  isLoading={true}
+                  loadingText={statusMessage || "Generating image..."}
+                />
               </div>
             ) : (
               <div className="flex w-full max-w-full items-center gap-3 px-2 py-4 text-sm text-muted-foreground">

@@ -1,5 +1,6 @@
 const express = require('express');
 const https = require('https');
+const { generateLLMResponse } = require('../utils/llm-api');
 
 const router = express.Router();
 
@@ -32,6 +33,81 @@ const normalizePositiveInt = (value, fallback, min, max) => {
   const number = Number(value ?? fallback);
   if (!Number.isInteger(number) || number < min || number > max) return fallback;
   return number;
+};
+
+const cleanPromptText = (value) => {
+  if (typeof value !== 'string') return '';
+
+  return value
+    .trim()
+    .replace(/^```(?:text|prompt)?/i, '')
+    .replace(/```$/i, '')
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/^(image\s+prompt|prompt|refined\s+prompt)\s*:\s*/i, '')
+    .trim();
+};
+
+const buildPromptRefinementRequest = (userPrompt) => (
+  `Rewrite the user's image request into one polished prompt for an image generation model.
+
+Rules:
+- Return only the final image prompt.
+- Do not include labels, quotes, markdown, explanations, or extra alternatives.
+- Preserve the user's subject and intent.
+- Add concise visual detail for composition, lighting, material, camera style, and background.
+- Make the result photorealistic when the user asks for a photo.
+
+User request: ${userPrompt}`
+);
+
+const refineImagePrompt = async (userPrompt, targetModel) => {
+  const fallbackPrompt = cleanPromptText(userPrompt);
+
+  try {
+    const result = await generateLLMResponse(
+      buildPromptRefinementRequest(fallbackPrompt),
+      targetModel || 'auto'
+    );
+    const refinedPrompt = cleanPromptText(result.text);
+
+    if (!refinedPrompt) {
+      throw new Error('Prompt refinement returned an empty response');
+    }
+
+    return {
+      prompt: refinedPrompt.slice(0, 2000),
+      usedModel: result.usedModel,
+      refined: true,
+    };
+  } catch (error) {
+    console.error('[Image Prompt Refinement Error]:', error.message);
+    return {
+      prompt: fallbackPrompt,
+      usedModel: 'fallback',
+      refined: false,
+      warning: error.message,
+    };
+  }
+};
+
+const extractImageUrl = (data) => {
+  if (typeof data?.output === 'string') return data.output;
+  if (Array.isArray(data?.output) && typeof data.output[0] === 'string') return data.output[0];
+  if (typeof data?.imageUrl === 'string') return data.imageUrl;
+  if (Array.isArray(data?.images) && typeof data.images[0] === 'string') return data.images[0];
+  return undefined;
+};
+
+const buildImageCaption = (userPrompt) => {
+  const cleaned = cleanPromptText(userPrompt)
+    .replace(/^(create|generate|make|draw)\s+(an?\s+)?/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return 'Here is your generated image.';
+
+  const sentence = cleaned.endsWith('.') ? cleaned.slice(0, -1) : cleaned;
+  return `Here is your image: ${sentence}.`;
 };
 
 const buildFluxSchnellBody = (body) => {
@@ -126,11 +202,24 @@ const generateFluxSchnell = async (req, res) => {
       return res.status(400).json({ error: 'Only flux-schnell is currently supported' });
     }
 
-    const data = await callPixazo(PIXAZO_FLUX_SCHNELL_URL, buildFluxSchnellBody(req.body || {}));
+    const originalPrompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+    const promptResult = await refineImagePrompt(originalPrompt, req.body?.targetModel || req.body?.selectedModel);
+    const imageBody = buildFluxSchnellBody({
+      ...(req.body || {}),
+      prompt: promptResult.prompt,
+    });
+    const data = await callPixazo(PIXAZO_FLUX_SCHNELL_URL, imageBody);
+
     res.json({
       provider: 'pixazo',
       model: 'flux-schnell',
-      imageUrl: typeof data.output === 'string' ? data.output : undefined,
+      imageUrl: extractImageUrl(data),
+      prompt: promptResult.prompt,
+      originalPrompt,
+      promptRefined: promptResult.refined,
+      promptModel: promptResult.usedModel,
+      promptWarning: promptResult.warning,
+      caption: buildImageCaption(originalPrompt),
       data,
     });
   } catch (error) {

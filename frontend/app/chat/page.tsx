@@ -5,13 +5,12 @@ import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { ChatInput } from "@/components/chat-input";
-import { Sparkles } from "lucide-react";
 import { useBuilder } from "./builder-context";
 import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
 import { normalizeLLMModel } from "@/lib/llm-models";
+import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
 
 export default function ChatIndexPage() {
   const [inputVal, setInputVal] = useState("");
@@ -21,6 +20,8 @@ export default function ChatIndexPage() {
   const [userName, setUserName] = useState("there");
   const [greeting, setGreeting] = useState("Hello");
   const [selectedChip, setSelectedChip] = useState<string | null>(null);
+  const [pendingMessage, setPendingMessage] = useState("");
+  const [pendingIsImage, setPendingIsImage] = useState(false);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -61,19 +62,24 @@ export default function ChatIndexPage() {
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!inputVal.trim()) return;
+    if (!inputVal.trim() || loading) return;
+    const userMessage = inputVal.trim();
+    const isImageRequest = selectedChip === "Create Image";
+
+    setPendingMessage(userMessage);
+    setPendingIsImage(isImageRequest);
+    setInputVal("");
     setLoading(true);
 
     let step = 0;
     let statusInterval: NodeJS.Timeout;
     
-    if (selectedChip === "Create Image") {
-      setStatusMessage("Warming up the AI canvas...");
+    if (isImageRequest) {
+      setStatusMessage("Creating image...");
       statusInterval = setInterval(() => {
         step++;
-        if (step === 1) setStatusMessage("Visualizing your prompt...");
-        else if (step === 2) setStatusMessage("Generating masterpiece...");
-        else if (step === 3) setStatusMessage("Uploading to secure storage...");
+        if (step === 1) setStatusMessage("Generating image...");
+        else if (step === 2) setStatusMessage("Almost there...");
       }, 2500);
     } else {
       setStatusMessage("Analyzing request...");
@@ -90,24 +96,24 @@ export default function ChatIndexPage() {
       const chat = await fetchWithAuth("/chats", {
         method: "POST",
         body: JSON.stringify({
-          title: inputVal.substring(0, 40) + "...",
+          title: userMessage.substring(0, 40) + "...",
           chat_type: "chatbot",
         }),
       });
 
-      if (selectedChip === "Create Image") {
+      if (isImageRequest) {
         const response = await fetchWithAuth(`/pixazo/generate`, {
           method: "POST",
-          body: JSON.stringify({ prompt: inputVal }),
+          body: JSON.stringify({ prompt: userMessage, targetModel: selectedModel }),
         });
         
         if (!response.imageUrl) throw new Error("No image URL returned from generator");
 
-        setStatusMessage("Fetching generated image...");
+        setStatusMessage("Fetching image...");
         const imgRes = await fetch(response.imageUrl);
         const blob = await imgRes.blob();
 
-        setStatusMessage("Saving to storage...");
+        setStatusMessage("Almost there...");
         const fileName = `images/${chat.id}/${Date.now()}.png`;
         const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
           contentType: "image/png",
@@ -115,21 +121,22 @@ export default function ChatIndexPage() {
         });
         
         if (uploadError) throw uploadError;
-
+        
         const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+        const caption = response.caption || "Here is your generated image.";
         
         await fetchWithAuth(`/chats/${chat.id}/messages`, {
           method: "POST",
           body: JSON.stringify({ 
-            content: inputVal, 
+            content: userMessage, 
             skipAI: true, 
-            aiContent: `![Generated Image](${publicUrlData.publicUrl})` 
+            aiContent: `![Generated image](${publicUrlData.publicUrl})\n\n${caption}` 
           }),
         });
       } else {
         await fetchWithAuth(`/chats/${chat.id}/messages`, {
           method: "POST",
-          body: JSON.stringify({ content: inputVal, selectedModel }),
+          body: JSON.stringify({ content: userMessage, selectedModel }),
         });
       }
 
@@ -144,6 +151,8 @@ export default function ChatIndexPage() {
       toast.error(message);
       setLoading(false);
       setStatusMessage("");
+      setPendingMessage("");
+      setPendingIsImage(false);
     } finally {
       clearInterval(statusInterval);
     }
@@ -152,7 +161,7 @@ export default function ChatIndexPage() {
 
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-background p-4">
+    <div className={`relative flex h-full w-full flex-col overflow-hidden bg-background ${loading ? "" : "items-center justify-center p-4"}`}>
       {/* Background blobs — light only, zero in dark */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div style={{
@@ -190,30 +199,55 @@ export default function ChatIndexPage() {
         }} />
       </div>
 
-      {/* Loading overlay */}
-      {loading && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/80 backdrop-blur-md">
-          {selectedChip === "Create Image" ? (
-            <div className="flex flex-col items-center justify-center space-y-4">
-              <div className="relative w-full max-w-[320px] sm:max-w-[400px] aspect-square rounded-2xl overflow-hidden bg-primary/5 border border-primary/10 animate-pulse flex flex-col items-center justify-center shadow-sm">
-                <Sparkles className="h-10 w-10 text-primary/40 animate-bounce mb-4" />
-                <span className="text-sm font-medium text-primary/60 tracking-wide">{statusMessage}</span>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="mb-4 flex items-center justify-center gap-2">
-                <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.3s]"></div>
-                <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking [animation-delay:-0.15s]"></div>
-                <div className="h-2.5 w-2.5 rounded-full bg-primary animate-thinking"></div>
-              </div>
-              <p className="text-sm font-medium text-foreground animate-pulse">{statusMessage}</p>
-            </>
-          )}
-        </div>
-      )}
-
       {/* Main content */}
+      {loading ? (
+        <>
+          <div className="relative z-10 flex-1 overflow-y-auto p-3 sm:p-4 space-y-4 sm:space-y-6 font-mono text-sm pt-16 pb-32 lg:pb-40">
+            {pendingMessage && (
+              <div className="mx-auto flex w-full max-w-4xl flex-col space-y-1 items-end">
+                <span className="text-xs pr-2 font-bold text-muted-foreground uppercase opacity-70 tracking-widest">
+                  You
+                </span>
+                <div className="max-w-[92%] sm:max-w-[85%] rounded-xl rounded-tr-sm bg-primary p-4 font-mono text-sm whitespace-pre-wrap text-primary-foreground">
+                  {pendingMessage}
+                </div>
+              </div>
+            )}
+
+            <div className="mx-auto flex w-full max-w-4xl flex-col space-y-1 items-start">
+              {pendingIsImage ? (
+                <div className="px-4 sm:px-5 lg:px-6 mt-4">
+                  <ImageGenerationSkeleton
+                    isLoading={true}
+                    loadingText={statusMessage || "Generating image..."}
+                  />
+                </div>
+              ) : (
+                <div className="flex w-full max-w-full items-center gap-3 px-2 py-4 text-sm text-muted-foreground">
+                  <div className="flex space-x-1.5">
+                    <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
+                    <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
+                    <div className="h-2 w-2 bg-primary/70 rounded-full animate-bounce"></div>
+                  </div>
+                  {statusMessage && <span className="text-xs font-medium animate-pulse">{statusMessage}</span>}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-background via-background/80 to-transparent px-3 pb-2 pt-8 sm:px-4 sm:pt-10 lg:pb-4 dark:via-background/95">
+            <ChatInput
+              inputVal={inputVal}
+              setInputVal={setInputVal}
+              handleSend={handleSend}
+              loading={loading}
+              selectedChip={selectedChip}
+              setSelectedChip={setSelectedChip}
+              className="w-full max-w-4xl mx-auto shadow-none"
+            />
+          </div>
+        </>
+      ) : (
       <div className="relative z-10 flex w-full max-w-2xl flex-col items-center gap-8">
         {/* AI Orb */}
         <GlowingOrb size={50} className="mb-6" />
@@ -259,6 +293,7 @@ export default function ChatIndexPage() {
           ))}
         </div>
       </div>
+      )}
       <style jsx>{`
         /* Suggestion pills */
         .suggestion-pill {
