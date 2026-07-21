@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { Images, LogOut, Menu, PanelLeftClose, Plus } from "lucide-react";
+import { Images, LogOut, Menu, MessageSquare, PanelLeftClose, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PrimaryNavigation } from "@/components/primary-navigation";
 import { SettingsModal } from "@/components/settings-modal";
@@ -128,20 +128,31 @@ export default function GalleryLayout({ children }: { children: React.ReactNode 
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center border-b border-border bg-background/90 px-3 backdrop-blur md:px-5">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setSidebarOpen((open) => !open)}
-            className="mr-2 h-9 w-9"
-            aria-label="Toggle navigation"
-          >
-            <Menu size={20} />
-          </Button>
-          <div className="flex items-center gap-2">
-            <Images size={17} className="text-primary" />
-            <span className="text-sm font-semibold">DevMind Gallery</span>
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-background/90 px-3 backdrop-blur md:px-5">
+          <div className="flex min-w-0 items-center">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSidebarOpen((open) => !open)}
+              className="mr-2 h-9 w-9"
+              aria-label="Toggle navigation"
+            >
+              <Menu size={20} />
+            </Button>
+            <div className="flex min-w-0 items-center gap-2">
+              <Images size={17} className="shrink-0 text-primary" />
+              <span className="truncate text-sm font-semibold">DevMind Gallery</span>
+            </div>
           </div>
+
+          <Link
+            href="/chat"
+            className="ml-3 inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:border-primary/30 hover:bg-accent"
+          >
+            <MessageSquare size={15} />
+            <span className="hidden min-[380px]:inline">Go to Chat</span>
+            <span className="min-[380px]:hidden">Chat</span>
+          </Link>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
       </div>
