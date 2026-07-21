@@ -5,6 +5,7 @@ const Message = require('../models/Message');
 const authMiddleware = require('../middleware/authMiddleware');
 const { generateLLMResponse } = require('../utils/llm-api');
 const { answerWithWebSearch } = require('../utils/web-search');
+const { indexGeneratedImageMessage, indexGeneratedImagesFromMessages } = require('../utils/gallery-images');
 const {
   CHAT_SYSTEM_PROMPT,
   buildDepthInstruction,
@@ -119,6 +120,12 @@ router.post('/:id/messages', async (req, res) => {
       if (aiContent) {
         const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiContent });
         await aiMessage.save();
+        await indexGeneratedImageMessage({
+          userId: req.user.id,
+          chatId: chat._id,
+          message: aiMessage,
+          prompt: content,
+        }).catch((error) => console.error('[Gallery] Failed to index generated image:', error));
         responseMessages.push(formatDoc(aiMessage));
       }
       return res.status(201).json(responseMessages);
@@ -216,6 +223,12 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Chat not found' });
     }
     
+    const messages = await Message.find({ chat_id: req.params.id }).sort({ timestamp: 1 });
+    await indexGeneratedImagesFromMessages({
+      userId: req.user.id,
+      messages,
+    }).catch((error) => console.error('[Gallery] Failed to preserve chat images:', error));
+
     await Message.deleteMany({ chat_id: req.params.id });
     await Chat.deleteOne({ _id: req.params.id });
     res.status(200).json({ success: true });

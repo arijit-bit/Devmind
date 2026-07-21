@@ -25,6 +25,7 @@ import { ChatHistoryLoading } from "@/components/chat-history-loading";
 import { AgentProvider, useAgent } from "./agent-context";
 import { ProjectInitModal } from "./project-init-modal";
 import { SettingsModal } from "@/components/settings-modal";
+import { PrimaryNavigation } from "@/components/primary-navigation";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -346,6 +347,15 @@ function AgentLayoutInner({
               )}
             </Button>
           </div>
+
+          <PrimaryNavigation
+            pathname={pathname}
+            onNavigate={() => {
+              if (window.innerWidth < 768) setSidebarOpen(false);
+            }}
+          />
+
+          <div className="mx-3 mb-2 border-t border-border" />
 
           <div className="flex-1 overflow-y-auto px-3 space-y-1">
             {!hasLoadedChats && isLoadingChats ? (

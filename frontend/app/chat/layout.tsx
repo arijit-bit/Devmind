@@ -23,13 +23,12 @@ import {
   X,
   MoreVertical,
   ChevronDown,
-  Bot,
-  Hammer,
   Search,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ChatHistoryLoading } from "@/components/chat-history-loading";
 import { SettingsModal } from "@/components/settings-modal";
+import { PrimaryNavigation } from "@/components/primary-navigation";
 import { llmModels, modelLabels, normalizeLLMModel } from "@/lib/llm-models";
 import {
   AlertDialog,
@@ -345,35 +344,12 @@ export default function ChatLayout({
             </Button>
           </div>
 
-          {/* ── Navigation shortcuts ── */}
-          <div className="px-3 pb-2 space-y-0.5">
-            <Link
-              href="/analizer"
-              onClick={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}
-            >
-              <div className={`flex items-center gap-3 rounded-md px-2 py-2 cursor-pointer transition-colors
-                ${ pathname === "/analizer"
-                  ? "bg-primary/10 text-primary"
-                  : "text-foreground/80 hover:bg-accent/60 hover:text-foreground"
-                }`}>
-                <Bot size={15} className="shrink-0" />
-                <span className="text-sm">Analizer</span>
-              </div>
-            </Link>
-            <Link
-              href="/agent"
-              onClick={() => { if (window.innerWidth < 768) setSidebarOpen(false); }}
-            >
-              <div className={`flex items-center gap-3 rounded-md px-2 py-2 cursor-pointer transition-colors
-                ${ pathname === "/agent"
-                  ? "bg-primary/10 text-primary"
-                  : "text-foreground/80 hover:bg-accent/60 hover:text-foreground"
-                }`}>
-                <Hammer size={15} className="shrink-0" />
-                <span className="text-sm">Agent</span>
-              </div>
-            </Link>
-          </div>
+          <PrimaryNavigation
+            pathname={pathname}
+            onNavigate={() => {
+              if (window.innerWidth < 768) setSidebarOpen(false);
+            }}
+          />
 
           {/* ── Divider ── */}
           <div className="mx-3 mb-1 border-t border-border" />

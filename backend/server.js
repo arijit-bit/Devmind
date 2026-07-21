@@ -47,12 +47,14 @@ app.use(express.json());
 // Routes
 const authRoutes = require('./routes/auth');
 const chatsRoutes = require('./routes/chats');
+const galleryRoutes = require('./routes/gallery');
 const llmRoutes = require('./routes/llm');
 const pixazoRoutes = require('./routes/pixazo');
 const { checkLLMHealth } = require('./utils/llm-api');
 
 app.use('/api/auth', authRoutes);
 app.use('/api/chats', chatsRoutes);
+app.use('/api/gallery', galleryRoutes);
 app.use('/api/llm', llmRoutes);
 app.use('/api/pixazo', pixazoRoutes);
 
