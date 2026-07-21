@@ -4,6 +4,12 @@ const Chat = require('../models/Chat');
 const Message = require('../models/Message');
 const authMiddleware = require('../middleware/authMiddleware');
 const { generateLLMResponse } = require('../utils/llm-api');
+const { answerWithWebSearch } = require('../utils/web-search');
+const {
+  CHAT_SYSTEM_PROMPT,
+  buildDepthInstruction,
+  shouldContinueWebSearch,
+} = require('../utils/response-guidance');
 
 router.use(authMiddleware);
 
@@ -92,7 +98,7 @@ router.get('/:id/messages', async (req, res) => {
 
 // Post a new message and get an AI response
 router.post('/:id/messages', async (req, res) => {
-  const { content, skipAI, aiContent, selectedModel } = req.body;
+  const { content, skipAI, aiContent, selectedModel, webSearch, timeZone } = req.body;
   if (!content) return res.status(400).json({ error: 'Content is required' });
 
   try {
@@ -121,18 +127,20 @@ router.post('/:id/messages', async (req, res) => {
     // ── Build Context-Aware Prompt ──
     // Fetch the last 20 messages (≈10 turns) of THIS chat only.
     // The chat_id filter is the sole isolation boundary — never leaks context from other chats.
-    const historyMessages = await Message
+    const historyMessages = (await Message
       .find({ chat_id: req.params.id })
-      .sort({ timestamp: 1 })
-      .limit(20);
+      .sort({ timestamp: -1 })
+      .limit(20))
+      .reverse();
 
     // Exclude the message we just saved (it's appended as "current request" below)
     const previousTurns = historyMessages
       .filter(m => m._id.toString() !== userMessage._id.toString());
 
+    let historyText = '';
     let finalPrompt = content;
     if (previousTurns.length > 0) {
-      const historyText = previousTurns
+      historyText = previousTurns
         .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
         .join('\n');
 
@@ -142,13 +150,28 @@ router.post('/:id/messages', async (req, res) => {
     // ── AI Integration via Unified Service ──
     let aiResponse = "";
     let usedModel = "";
+    const effectiveWebSearch = webSearch === true
+      || shouldContinueWebSearch(content, previousTurns);
 
     try {
-        const result = await generateLLMResponse(finalPrompt, selectedModel);
+        const result = effectiveWebSearch
+          ? await answerWithWebSearch({
+              question: content,
+              conversationHistory: historyText,
+              selectedModel,
+              timeZone,
+            })
+          : await generateLLMResponse(finalPrompt, selectedModel, {
+              systemPrompt: `${CHAT_SYSTEM_PROMPT}\n\n${buildDepthInstruction(content)}`,
+              reasoningEffort: 'low',
+            });
         aiResponse = result.text;
         usedModel = result.usedModel;
     } catch (e) {
-        aiResponse = e.message; // Contains the failure log from the utility
+        console.error(effectiveWebSearch ? '[Web Search Error]:' : '[LLM Error]:', e.message);
+        aiResponse = effectiveWebSearch
+          ? "I couldn't complete the web search right now. Please try again shortly."
+          : e.message; // Contains the failure log from the utility
         usedModel = "none";
     }
     

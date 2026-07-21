@@ -26,6 +26,7 @@ Devmind_fs_project/
 
 - User registration and login (JWT-based auth)
 - Persistent chat sessions and messages per user
+- Grounded web answers using Tavily search, cleaned Markdown context, and linked sources
 - Chat endpoint integrated with AI response generation
 - Multi-agent code analysis page with 4 parallel agents:
 	- Complexity Analyst
@@ -64,7 +65,10 @@ MONGO_URI=your_mongodb_connection_string
 GEMINI_API_KEY=your_gemini_api_key
 GROQ_API_KEY=your_groq_api_key
 OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_MODEL=openai/gpt-5.6-luna
 BEDROCK_API_KEY=your_bedrock_api_key
+TAVILY_API_KEY=your_tavily_api_key
+TAVILY_FALLBACK_API_KEY=your_fallback_tavily_api_key
 ```
 
 Notes:
@@ -73,6 +77,7 @@ Notes:
 - `JWT_SECRET` is required. Backend will exit if missing.
 - `MONGO_URI` is required for authentication and chat persistence.
 - Configure at least one supported AI provider key for message generation.
+- `OPENROUTER_MODEL` is optional and defaults to `openai/gpt-5.6-luna`; set it to another OpenRouter model ID to control quality and cost.
 
 
 Notes:
@@ -127,7 +132,7 @@ Base URL: `http://localhost:3001/api`
 - `GET /chats` - Get current user chats (auth required)
 - `POST /chats` - Create chat (auth required)
 - `GET /chats/:id/messages` - Get chat messages (auth required)
-- `POST /chats/:id/messages` - Add user message + generate AI reply (auth required)
+- `POST /chats/:id/messages` - Add user message + generate AI reply (auth required); pass `webSearch: true` to ground the reply in live Tavily results
 
 Auth header format:
 

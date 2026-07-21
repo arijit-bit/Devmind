@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTheme } from "next-themes";
 import { useRouter } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
@@ -11,6 +11,8 @@ import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
 import { normalizeLLMModel } from "@/lib/llm-models";
 import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
+import { Button } from "@/components/ui/button";
+import { Check, Copy } from "lucide-react";
 
 export default function ChatIndexPage() {
   const [inputVal, setInputVal] = useState("");
@@ -22,6 +24,26 @@ export default function ChatIndexPage() {
   const [selectedChip, setSelectedChip] = useState<string | null>(null);
   const [pendingMessage, setPendingMessage] = useState("");
   const [pendingIsImage, setPendingIsImage] = useState(false);
+  const [pendingRequestCopied, setPendingRequestCopied] = useState(false);
+  const copyResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const copyPendingMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(pendingMessage);
+      setPendingRequestCopied(true);
+      if (copyResetTimeoutRef.current) clearTimeout(copyResetTimeoutRef.current);
+      copyResetTimeoutRef.current = setTimeout(() => {
+        setPendingRequestCopied(false);
+        copyResetTimeoutRef.current = null;
+      }, 3000);
+    } catch {
+      toast.error("Unable to copy to clipboard");
+    }
+  };
+
+  useEffect(() => () => {
+    if (copyResetTimeoutRef.current) clearTimeout(copyResetTimeoutRef.current);
+  }, []);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -65,6 +87,7 @@ export default function ChatIndexPage() {
     if (!inputVal.trim() || loading) return;
     const userMessage = inputVal.trim();
     const isImageRequest = selectedChip === "Create Image";
+    const isWebSearchRequest = selectedChip === "Web Search";
 
     setPendingMessage(userMessage);
     setPendingIsImage(isImageRequest);
@@ -81,6 +104,15 @@ export default function ChatIndexPage() {
         if (step === 1) setStatusMessage("Generating image...");
         else if (step === 2) setStatusMessage("Almost there...");
       }, 2500);
+    } else if (isWebSearchRequest) {
+      setStatusMessage("Searching the web...");
+      statusInterval = setInterval(() => {
+        step++;
+        if (step === 1) setStatusMessage("Reading sources...");
+        else if (step === 2) setStatusMessage("Grounding answer...");
+        else if (step === 3) setStatusMessage("Generating response...");
+        else clearInterval(statusInterval);
+      }, 1200);
     } else {
       setStatusMessage("Analyzing request...");
       statusInterval = setInterval(() => {
@@ -136,7 +168,12 @@ export default function ChatIndexPage() {
       } else {
         await fetchWithAuth(`/chats/${chat.id}/messages`, {
           method: "POST",
-          body: JSON.stringify({ content: userMessage, selectedModel }),
+          body: JSON.stringify({
+            content: userMessage,
+            selectedModel,
+            webSearch: isWebSearchRequest,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          }),
         });
       }
 
@@ -208,8 +245,24 @@ export default function ChatIndexPage() {
                 <span className="text-xs pr-2 font-bold text-muted-foreground uppercase opacity-70 tracking-widest">
                   You
                 </span>
-                <div className="max-w-[92%] sm:max-w-[85%] rounded-xl rounded-tr-sm bg-primary p-4 font-mono text-sm whitespace-pre-wrap text-primary-foreground">
-                  {pendingMessage}
+                <div className="group flex max-w-[92%] flex-col items-end sm:max-w-[85%]">
+                  <div className="w-full rounded-xl rounded-tr-sm bg-primary p-4 font-mono text-sm whitespace-pre-wrap text-primary-foreground">
+                    {pendingMessage}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={`mt-1 h-8 w-8 opacity-60 transition-opacity hover:bg-accent hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 ${
+                      pendingRequestCopied
+                        ? "text-emerald-500 sm:opacity-100"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                    onClick={() => void copyPendingMessage()}
+                    title={pendingRequestCopied ? "Request copied" : "Copy request"}
+                    aria-label={pendingRequestCopied ? "Request copied" : "Copy request"}
+                  >
+                    {pendingRequestCopied ? <Check size={15} strokeWidth={2.5} /> : <Copy size={14} />}
+                  </Button>
                 </div>
               </div>
             )}

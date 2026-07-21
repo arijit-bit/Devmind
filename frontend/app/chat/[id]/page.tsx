@@ -4,11 +4,9 @@ import { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { fetchWithAuth } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { MousePointerClick, Copy } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChatInput } from "@/components/chat-input";
 import { useTheme } from "next-themes";
 import { GlowingOrb } from "@/components/glowing-orb";
@@ -19,7 +17,7 @@ import { normalizeLLMModel } from "@/lib/llm-models";
 
 
 type ChatMessage = {
-  id: number;
+  id: string | number;
   role: "user" | "ai";
   content: string;
   usedModel?: string;
@@ -49,6 +47,43 @@ export default function ChatSessionPage() {
   const [isGeneratingImage, setIsGeneratingImage] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [lastImagePrompt, setLastImagePrompt] = useState<string>("");
+  const [copiedRequestId, setCopiedRequestId] = useState<ChatMessage["id"] | null>(null);
+  const [copiedResponseId, setCopiedResponseId] = useState<ChatMessage["id"] | null>(null);
+  const copyResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const responseCopyResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const copyRequest = async (message: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedRequestId(message.id);
+      if (copyResetTimeoutRef.current) clearTimeout(copyResetTimeoutRef.current);
+      copyResetTimeoutRef.current = setTimeout(() => {
+        setCopiedRequestId(null);
+        copyResetTimeoutRef.current = null;
+      }, 3000);
+    } catch {
+      toast.error("Unable to copy to clipboard");
+    }
+  };
+
+  const copyResponse = async (message: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopiedResponseId(message.id);
+      if (responseCopyResetTimeoutRef.current) clearTimeout(responseCopyResetTimeoutRef.current);
+      responseCopyResetTimeoutRef.current = setTimeout(() => {
+        setCopiedResponseId(null);
+        responseCopyResetTimeoutRef.current = null;
+      }, 3000);
+    } catch {
+      toast.error("Unable to copy to clipboard");
+    }
+  };
+
+  useEffect(() => () => {
+    if (copyResetTimeoutRef.current) clearTimeout(copyResetTimeoutRef.current);
+    if (responseCopyResetTimeoutRef.current) clearTimeout(responseCopyResetTimeoutRef.current);
+  }, []);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -136,12 +171,14 @@ export default function ChatSessionPage() {
     if (!inputVal.trim() || loading || isSending) return;
 
     const userMessage = inputVal;
+    const isImageRequest = selectedChip === "Create Image";
+    const isWebSearchRequest = selectedChip === "Web Search";
     setInputVal("");
     setIsSending(true);
     setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: userMessage }]);
 
     let statusInterval: NodeJS.Timeout | undefined;
-    if (selectedChip === "Create Image") {
+    if (isImageRequest) {
       setIsGeneratingImage(true);
       setImageError(null);
       setLastImagePrompt(userMessage);
@@ -152,6 +189,16 @@ export default function ChatSessionPage() {
         if (step === 1) setStatusMessage("Generating image...");
         else if (step === 2) setStatusMessage("Almost there...");
       }, 2500);
+    } else if (isWebSearchRequest) {
+      setStatusMessage("Searching the web...");
+      let step = 0;
+      statusInterval = setInterval(() => {
+        step++;
+        if (step === 1) setStatusMessage("Reading sources...");
+        else if (step === 2) setStatusMessage("Grounding answer...");
+        else if (step === 3) setStatusMessage("Generating response...");
+        else if (statusInterval) clearInterval(statusInterval);
+      }, 1200);
     } else if (messages.length === 0) {
       setStatusMessage("Analyzing request...");
       let step = 0;
@@ -178,7 +225,7 @@ export default function ChatSessionPage() {
       } catch {}
     }
 
-    if (selectedChip === "Create Image") {
+    if (isImageRequest) {
       try {
         const response = await fetchWithAuth(`/pixazo/generate`, {
           method: "POST",
@@ -232,7 +279,12 @@ export default function ChatSessionPage() {
       try {
         const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
           method: "POST",
-          body: JSON.stringify({ content: userMessage, selectedModel }),
+          body: JSON.stringify({
+            content: userMessage,
+            selectedModel,
+            webSearch: isWebSearchRequest,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          }),
         });
         const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
         if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
@@ -309,33 +361,53 @@ export default function ChatSessionPage() {
                 </span>
               )}
             </span>
-            <div className={`rounded-xl ${
-              msg.role === "user"
-                ? "max-w-[92%] sm:max-w-[85%] bg-primary text-primary-foreground rounded-tr-sm p-4 whitespace-pre-wrap font-mono text-sm"
-                : "w-full max-w-full bg-transparent text-foreground px-4 sm:px-5 lg:px-6 py-4 text-sm"
-            }`}>
-              {msg.role === "user" ? (
-                msg.content
-              ) : (
+            {msg.role === "user" ? (
+              <div className="group flex max-w-[92%] flex-col items-end sm:max-w-[85%]">
+                <div className="w-full rounded-xl rounded-tr-sm bg-primary p-4 font-mono text-sm whitespace-pre-wrap text-primary-foreground">
+                  {msg.content}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`mt-1 h-8 w-8 opacity-60 transition-opacity hover:bg-accent hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 ${
+                    copiedRequestId === msg.id
+                      ? "text-emerald-500 sm:opacity-100"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                  onClick={() => void copyRequest(msg)}
+                  title={copiedRequestId === msg.id ? "Request copied" : "Copy request"}
+                  aria-label={copiedRequestId === msg.id ? "Request copied" : "Copy request"}
+                >
+                  {copiedRequestId === msg.id ? <Check size={15} strokeWidth={2.5} /> : <Copy size={14} />}
+                </Button>
+              </div>
+            ) : (
+              <div className="w-full max-w-full rounded-xl bg-transparent px-4 py-4 text-sm text-foreground sm:px-5 lg:px-6">
                 <div className="flex flex-col group">
                   <MarkdownRenderer content={msg.content} />
-                  <div className="mt-2 flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className={`mt-2 flex items-center transition-opacity ${
+                    copiedResponseId === msg.id
+                      ? "opacity-100"
+                      : "opacity-60 sm:opacity-0 sm:group-hover:opacity-100"
+                  }`}>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-accent"
-                      onClick={() => {
-                        navigator.clipboard.writeText(msg.content);
-                        toast.success("Copied to clipboard");
-                      }}
-                      title="Copy response"
+                      className={`h-8 w-8 hover:bg-accent ${
+                        copiedResponseId === msg.id
+                          ? "text-emerald-500"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      onClick={() => void copyResponse(msg)}
+                      title={copiedResponseId === msg.id ? "Response copied" : "Copy response"}
+                      aria-label={copiedResponseId === msg.id ? "Response copied" : "Copy response"}
                     >
-                      <Copy size={14} />
+                      {copiedResponseId === msg.id ? <Check size={15} strokeWidth={2.5} /> : <Copy size={14} />}
                     </Button>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         ))}
 

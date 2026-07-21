@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Send, Paperclip, Brain, ImagePlus, BookOpen, Mic, MoreHorizontal, X } from "lucide-react";
+import { Send, Paperclip, Brain, ImagePlus, BookOpen, Globe2, Mic, MoreHorizontal, X } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,6 +53,7 @@ export function ChatInput({
 
   const chips = [
     { icon: Brain, label: "Reasoning" },
+    { icon: Globe2, label: "Web Search" },
     { icon: ImagePlus, label: "Create Image" },
     { icon: BookOpen, label: "Deep Research" },
   ];
@@ -216,45 +217,35 @@ export function ChatInput({
           display: inline-flex;
           align-items: center;
           gap: 5px;
-          padding: 5px 10px;
-          border-radius: 20px;
-          border: 1px solid var(--border);
+          padding: 5px 9px;
+          border-radius: 8px;
+          border: 1px solid transparent;
           background: transparent;
           color: var(--muted-foreground);
           font-size: 0.75rem;
           cursor: pointer;
-          transition: all 0.15s;
+          transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
           white-space: nowrap;
         }
         .chip-btn:hover {
           background: var(--accent);
           color: var(--accent-foreground);
-          border-color: transparent;
+          border-color: var(--border);
         }
         .chip-btn-icon {
           padding: 5px 8px;
         }
 
         .selected-chip {
-          background: oklch(0.5 0.22 280 / 15%) !important;
-          border-color: oklch(0.5 0.22 280 / 50%) !important;
-          color: oklch(0.5 0.22 280) !important;
-          animation: pulse-glow-light 2s infinite alternate;
+          background: color-mix(in oklch, var(--primary) 10%, var(--card)) !important;
+          border-color: color-mix(in oklch, var(--primary) 32%, var(--border)) !important;
+          color: var(--foreground) !important;
+          box-shadow: none !important;
+          animation: none !important;
         }
         :global(.dark) .selected-chip {
-          background: oklch(0.7 0.15 280 / 20%) !important;
-          border-color: oklch(0.7 0.15 280 / 60%) !important;
-          color: oklch(0.7 0.15 280) !important;
-          animation: pulse-glow-dark 2s infinite alternate;
-        }
-
-        @keyframes pulse-glow-light {
-          0% { box-shadow: 0 0 4px oklch(0.5 0.22 280 / 30%), inset 0 0 2px oklch(0.5 0.22 280 / 10%); }
-          100% { box-shadow: 0 0 12px oklch(0.5 0.22 280 / 60%), inset 0 0 6px oklch(0.5 0.22 280 / 30%); }
-        }
-        @keyframes pulse-glow-dark {
-          0% { box-shadow: 0 0 6px oklch(0.7 0.15 280 / 30%), inset 0 0 2px oklch(0.7 0.15 280 / 10%); }
-          100% { box-shadow: 0 0 16px oklch(0.7 0.15 280 / 60%), inset 0 0 6px oklch(0.7 0.15 280 / 30%); }
+          background: color-mix(in oklch, var(--primary) 14%, var(--card)) !important;
+          border-color: color-mix(in oklch, var(--primary) 38%, var(--border)) !important;
         }
 
         /* Send button */

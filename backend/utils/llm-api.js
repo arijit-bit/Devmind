@@ -1,3 +1,8 @@
+const buildOpenAIMessages = (prompt, options = {}) => [
+    ...(options.systemPrompt ? [{ role: "system", content: options.systemPrompt }] : []),
+    { role: "user", content: prompt }
+];
+
 const callGroq = async (prompt, options = {}) => {
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
@@ -7,7 +12,7 @@ const callGroq = async (prompt, options = {}) => {
         },
         body: JSON.stringify({
             model: "llama-3.1-8b-instant",
-            messages: [{ role: "user", content: prompt }],
+            messages: buildOpenAIMessages(prompt, options),
             max_tokens: options.maxTokens || 4096
         })
     });
@@ -17,6 +22,9 @@ const callGroq = async (prompt, options = {}) => {
 };
 
 const callOpenRouter = async (prompt, options = {}) => {
+    const model = process.env.OPENROUTER_MODEL?.trim() || "openai/gpt-5.6-luna";
+    const maxTokens = options.maxTokens || 4096;
+    const reasoningEffort = options.reasoningEffort || (maxTokens < 1025 ? "none" : "low");
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -24,14 +32,26 @@ const callOpenRouter = async (prompt, options = {}) => {
             "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`
         },
         body: JSON.stringify({
-            model: "openai/gpt-3.5-turbo",
-            messages: [{ role: "user", content: prompt }],
-            max_tokens: options.maxTokens || 4096
+            model,
+            messages: buildOpenAIMessages(prompt, options),
+            max_tokens: maxTokens,
+            reasoning: {
+                effort: reasoningEffort,
+                exclude: true
+            }
         })
     });
-    if (!response.ok) throw new Error("OpenRouter API returned " + response.status);
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`OpenRouter API returned ${response.status}${errorText ? `: ${errorText}` : ""}`);
+    }
     const data = await response.json();
-    return data.choices[0].message.content;
+    const choice = data.choices?.[0];
+    if (!choice?.message?.content) throw new Error("Empty OpenRouter response");
+    if (choice.finish_reason === "length") {
+        console.warn(`[OpenRouter] Response reached the output limit (${maxTokens} tokens).`);
+    }
+    return choice.message.content;
 };
 
 const callGemini = async (prompt, options = {}) => {
@@ -43,10 +63,12 @@ const callGemini = async (prompt, options = {}) => {
         contents: prompt,
     };
 
-    if (options.maxTokens && options.maxTokens >= 32) {
-        request.config = {
-            maxOutputTokens: options.maxTokens,
-        };
+    if (options.systemPrompt || (options.maxTokens && options.maxTokens >= 32)) {
+        request.config = {};
+        if (options.systemPrompt) request.config.systemInstruction = options.systemPrompt;
+        if (options.maxTokens && options.maxTokens >= 32) {
+            request.config.maxOutputTokens = options.maxTokens;
+        }
     }
 
     const geminiResult = await ai.models.generateContent(request);
@@ -67,6 +89,7 @@ const callBedrock = async (prompt, options = {}) => {
             "Authorization": `Bearer ${apiKey}`
         },
         body: JSON.stringify({
+            ...(options.systemPrompt ? { system: [{ text: options.systemPrompt }] } : {}),
             messages: [
                 {
                     role: "user",
@@ -108,9 +131,10 @@ let currentApiIndex = 0;
  * Unified LLM generation function with fallback logic.
  * @param {string} prompt 
  * @param {string} targetModel - e.g. 'auto', 'groq', 'gemini'
+ * @param {{systemPrompt?: string, maxTokens?: number, reasoningEffort?: string}} options
  * @returns {Promise<{text: string, usedModel: string}>}
  */
-const generateLLMResponse = async (prompt, targetModel = 'auto') => {
+const generateLLMResponse = async (prompt, targetModel = 'auto', options = {}) => {
     let failureLog = [];
 
     // If a specific model is targeted, try only that model
@@ -119,7 +143,7 @@ const generateLLMResponse = async (prompt, targetModel = 'auto') => {
         const api = apis[apiIndex];
         if (api) {
             try {
-                const response = await api.fn(prompt);
+                const response = await api.fn(prompt, options);
                 return { text: response, usedModel: api.name };
             } catch (error) {
                 console.error(`${api.name} failed:`, error.message);
@@ -141,7 +165,7 @@ const generateLLMResponse = async (prompt, targetModel = 'auto') => {
     while (attempts < maxAttempts) {
         const api = apis[currentApiIndex];
         try {
-            const response = await api.fn(prompt);
+            const response = await api.fn(prompt, options);
             return { text: response, usedModel: api.name };
         } catch (error) {
             console.error(`${api.name} failed:`, error.message);
