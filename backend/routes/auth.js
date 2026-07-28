@@ -4,6 +4,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const authMiddleware = require('../middleware/authMiddleware');
+const { normalizeEmail, isValidEmail } = require('../utils/email');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -17,8 +18,15 @@ router.post('/register', async (req, res) => {
   if (!name || !email || !password) {
     return res.status(400).json({ error: 'Name, email, and password are required' });
   }
+
+  const normalizedEmail = normalizeEmail(email);
+  if (!isValidEmail(normalizedEmail)) {
+    return res.status(400).json({ error: 'Invalid email address' });
+  }
+
   try {
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail })
+      .collation({ locale: 'en', strength: 2 });
     if (existingUser) {
       return res.status(400).json({ error: 'Email already exists' });
     }
@@ -26,14 +34,24 @@ router.post('/register', async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const password_hash = await bcrypt.hash(password, salt);
     
-    const user = new User({ name, email, password_hash });
+    const user = new User({ name, email: normalizedEmail, password_hash });
     await user.save();
     
     // Generate token
-    const token = jwt.sign({ id: user._id, email }, JWT_SECRET, { expiresIn: '1d' });
-    res.status(201).json({ token, user: { id: user._id, name, email } });
+    const token = jwt.sign(
+      { id: user._id, email: normalizedEmail },
+      JWT_SECRET,
+      { expiresIn: '1d' }
+    );
+    res.status(201).json({
+      token,
+      user: { id: user._id, name, email: normalizedEmail }
+    });
   } catch (error) {
     console.error(error);
+    if (error?.code === 11000) {
+      return res.status(400).json({ error: 'Email already exists' });
+    }
     res.status(500).json({ error: 'Server error' });
   }
 });
@@ -43,8 +61,15 @@ router.post('/login', async (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required' });
   }
+
+  const normalizedEmail = normalizeEmail(email);
+  if (!isValidEmail(normalizedEmail)) {
+    return res.status(400).json({ error: 'Invalid email address' });
+  }
+
   try {
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail })
+      .collation({ locale: 'en', strength: 2 });
     if (!user) {
       return res.status(400).json({ error: 'Invalid credentials' });
     }
