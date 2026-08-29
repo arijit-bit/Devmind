@@ -13,7 +13,7 @@ import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
 import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
 import { normalizeLLMModel } from "@/lib/llm-models";
-
+import { detectIntent } from "@/lib/intent";
 
 
 type ChatMessage = {
@@ -171,8 +171,7 @@ export default function ChatSessionPage() {
     if (!inputVal.trim() || loading || isSending) return;
 
     const userMessage = inputVal;
-    const isImageRequest = selectedChip === "Create Image";
-    const isWebSearchRequest = selectedChip === "Web Search";
+    const { isImageRequest, isWebSearchRequest } = detectIntent(userMessage, selectedChip);
     setInputVal("");
     setIsSending(true);
     setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: userMessage }]);

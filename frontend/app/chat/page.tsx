@@ -11,6 +11,7 @@ import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
 import { normalizeLLMModel } from "@/lib/llm-models";
 import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
+import { detectIntent } from "@/lib/intent";
 import { Button } from "@/components/ui/button";
 import { Check, Copy } from "lucide-react";
 
@@ -86,8 +87,7 @@ export default function ChatIndexPage() {
     e?.preventDefault();
     if (!inputVal.trim() || loading) return;
     const userMessage = inputVal.trim();
-    const isImageRequest = selectedChip === "Create Image";
-    const isWebSearchRequest = selectedChip === "Web Search";
+    const { isImageRequest, isWebSearchRequest } = detectIntent(userMessage, selectedChip);
 
     setPendingMessage(userMessage);
     setPendingIsImage(isImageRequest);
