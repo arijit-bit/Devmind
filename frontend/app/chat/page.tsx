@@ -310,7 +310,7 @@ export default function ChatIndexPage() {
             </div>
           </div>
 
-          <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-background via-background/80 to-transparent px-3 pb-2 pt-8 sm:px-4 sm:pt-10 lg:pb-4 dark:via-background/95">
+          <div className="absolute bottom-0 left-0 right-0 z-20 bg-linear-to-t from-background via-background/80 to-transparent px-3 pb-2 pt-8 sm:px-4 sm:pt-10 lg:pb-4 dark:via-background/95">
             <ChatInput
               inputVal={inputVal}
               setInputVal={setInputVal}
