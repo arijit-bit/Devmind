@@ -11,7 +11,6 @@ import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
 import { normalizeLLMModel } from "@/lib/llm-models";
 import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
-import { detectIntent } from "@/lib/intent";
 import { Button } from "@/components/ui/button";
 import { Check, Copy } from "lucide-react";
 
@@ -87,12 +86,35 @@ export default function ChatIndexPage() {
     e?.preventDefault();
     if (!inputVal.trim() || loading) return;
     const userMessage = inputVal.trim();
-    const { isImageRequest, isWebSearchRequest } = detectIntent(userMessage, selectedChip);
-
-    setPendingMessage(userMessage);
-    setPendingIsImage(isImageRequest);
+    
     setInputVal("");
+    setPendingMessage(userMessage);
     setLoading(true);
+    setStatusMessage("Classifying intent...");
+    
+    let intent = "GENERAL_CHAT";
+    if (selectedChip === "Create Image") {
+        intent = "IMAGE_GEN";
+    } else if (selectedChip === "Web Search") {
+        intent = "WEB_SEARCH";
+    } else {
+        try {
+            const res = await fetchWithAuth("/llm/classify-intent", {
+                method: "POST",
+                body: JSON.stringify({ prompt: userMessage }),
+            });
+            if (res && res.intent) {
+                intent = res.intent;
+            }
+        } catch (e) {
+            console.error("Intent classification failed:", e);
+        }
+    }
+
+    const isImageRequest = intent === "IMAGE_GEN";
+    const isWebSearchRequest = intent === "WEB_SEARCH";
+
+    setPendingIsImage(isImageRequest);
 
     let step = 0;
     let statusInterval: NodeJS.Timeout;

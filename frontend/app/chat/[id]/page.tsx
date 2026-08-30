@@ -13,7 +13,6 @@ import { GlowingOrb } from "@/components/glowing-orb";
 import { supabase } from "@/lib/supabase";
 import { ImageGenerationSkeleton } from "@/components/image-generation-skeleton";
 import { normalizeLLMModel } from "@/lib/llm-models";
-import { detectIntent } from "@/lib/intent";
 
 
 type ChatMessage = {
@@ -171,10 +170,32 @@ export default function ChatSessionPage() {
     if (!inputVal.trim() || loading || isSending) return;
 
     const userMessage = inputVal;
-    const { isImageRequest, isWebSearchRequest } = detectIntent(userMessage, selectedChip);
     setInputVal("");
     setIsSending(true);
     setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: userMessage }]);
+    setStatusMessage("Classifying intent...");
+
+    let intent = "GENERAL_CHAT";
+    if (selectedChip === "Create Image") {
+        intent = "IMAGE_GEN";
+    } else if (selectedChip === "Web Search") {
+        intent = "WEB_SEARCH";
+    } else {
+        try {
+            const res = await fetchWithAuth("/llm/classify-intent", {
+                method: "POST",
+                body: JSON.stringify({ prompt: userMessage }),
+            });
+            if (res && res.intent) {
+                intent = res.intent;
+            }
+        } catch (e) {
+            console.error("Intent classification failed:", e);
+        }
+    }
+
+    const isImageRequest = intent === "IMAGE_GEN";
+    const isWebSearchRequest = intent === "WEB_SEARCH";
 
     let statusInterval: NodeJS.Timeout | undefined;
     if (isImageRequest) {
