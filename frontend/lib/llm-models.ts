@@ -2,6 +2,7 @@ export const llmModels = [
     { id: "auto", name: "Auto (Recommended)", label: "Auto" },
     { id: "gemini", name: "Gemini", label: "Gemini" },
     { id: "groq", name: "Groq", label: "Groq" },
+    { id: "nvidia", name: "NVIDIA (Llama 3.2)", label: "NVIDIA" },
     { id: "openrouter", name: "OpenRouter", label: "OpenRouter" },
     { id: "bedrock", name: "Bedrock", label: "Bedrock" },
 ] as const;
