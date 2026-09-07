@@ -4,6 +4,7 @@ const buildOpenAIMessages = (prompt, options = {}) => [
 ];
 
 const callGroq = async (prompt, options = {}) => {
+    const model = process.env.GROQ_MODEL?.trim() || "groq/compound-mini";
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -11,12 +12,15 @@ const callGroq = async (prompt, options = {}) => {
             "Authorization": `Bearer ${process.env.GROQ_API_KEY}`
         },
         body: JSON.stringify({
-            model: "llama-3.1-8b-instant",
+            model,
             messages: buildOpenAIMessages(prompt, options),
-            max_tokens: options.maxTokens || 4096
+            max_tokens: options.maxTokens || 2048
         })
     });
-    if (!response.ok) throw new Error("Groq API returned " + response.status);
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Groq API returned ${response.status}${errorText ? `: ${errorText}` : ""}`);
+    }
     const data = await response.json();
     return data.choices[0].message.content;
 };
@@ -118,11 +122,41 @@ const callBedrock = async (prompt, options = {}) => {
     return text;
 };
 
+const callNvidia = async (prompt, options = {}) => {
+    const apiKey = process.env.NVIDIA_API_KEY?.trim();
+    if (!apiKey) {
+        throw new Error("NVIDIA_API_KEY environment variable is not configured");
+    }
+    const model = process.env.NVIDIA_MODEL?.trim() || "meta/llama-3.2-11b-vision-instruct";
+
+    const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+            model,
+            messages: buildOpenAIMessages(prompt, options),
+            max_tokens: options.maxTokens || 4096
+        })
+    });
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`NVIDIA API returned ${response.status}${errorText ? `: ${errorText}` : ""}`);
+    }
+    const data = await response.json();
+    const text = data?.choices?.[0]?.message?.content;
+    if (!text) throw new Error("Empty NVIDIA response");
+    return text;
+};
+
 const apis = [
     { name: "openrouter", fn: callOpenRouter, envVars: ["OPENROUTER_API_KEY"] },
     { name: "gemini", fn: callGemini, envVars: ["GEMINI_API_KEY"] },
     { name: "bedrock", fn: callBedrock, envVars: ["BEDROCK_API_KEY"] },
-    { name: "groq", fn: callGroq, envVars: ["GROQ_API_KEY"] }
+    { name: "groq", fn: callGroq, envVars: ["GROQ_API_KEY"] },
+    { name: "nvidia", fn: callNvidia, envVars: ["NVIDIA_API_KEY"] }
 ];
 
 let currentApiIndex = 0;
