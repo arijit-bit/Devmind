@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ImageIcon, Search, Sparkles, Star } from "lucide-react";
 import { ImageIcon, Search, Sparkles, Star, Trash2 } from "lucide-react";
 import { fetchWithAuth } from "@/lib/api";
 import { GalleryImage, getImageTitle, groupGalleryImages } from "@/lib/gallery";
@@ -202,8 +201,6 @@ export default function GalleryPage() {
                         event.stopPropagation();
                         toggleStar(image);
                       }}
-                      className={`absolute left-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-black/65 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white/70 sm:opacity-0 sm:group-hover:opacity-100 ${
-                        image.isStarred ? "opacity-100 text-amber-300" : ""
                       className={`absolute left-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-black/65 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white/70 opacity-100 ${styles.cardActionBtn} ${
                         image.isStarred ? "text-amber-300 sm:opacity-100" : "sm:opacity-0 sm:group-hover:opacity-100"
                       }`}
