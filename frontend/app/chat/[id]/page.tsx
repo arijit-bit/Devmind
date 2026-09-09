@@ -20,6 +20,7 @@ type ChatMessage = {
   role: "user" | "ai";
   content: string;
   usedModel?: string;
+  attachments?: { name: string, url: string, fileType: string, size: number }[];
 };
 
 type ChatSummary = {
@@ -165,11 +166,12 @@ export default function ChatSessionPage() {
     }
   }, [messages]);
 
-  const sendMessage = async (e?: React.FormEvent) => {
+  const sendMessage = async (e?: React.FormEvent, files?: File[]) => {
     if (e) e.preventDefault();
-    if (!inputVal.trim() || loading || isSending) return;
+    if (!inputVal.trim() && !(files && files.length > 0)) return;
+    if (loading || isSending) return;
 
-    const userMessage = inputVal;
+    const userMessage = inputVal.trim() || (files && files.length > 0 ? "Attached files for analysis." : "");
     setInputVal("");
     setIsSending(true);
     setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: userMessage }]);
@@ -245,78 +247,110 @@ export default function ChatSessionPage() {
       } catch {}
     }
 
-    if (isImageRequest) {
-      try {
-        const response = await fetchWithAuth(`/pixazo/generate`, {
-          method: "POST",
-          body: JSON.stringify({ prompt: userMessage, targetModel: selectedModel }),
-        });
-        
-        if (!response.imageUrl) throw new Error("No image URL returned from generator");
-
-        setStatusMessage("Fetching image...");
-        const imgRes = await fetch(response.imageUrl);
-        const blob = await imgRes.blob();
-
-        setStatusMessage("Almost there...");
-        const fileName = `images/${chatId}/${Date.now()}.png`;
-        const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
-          contentType: "image/png",
-          upsert: true,
-        });
-        
-        if (uploadError) throw uploadError;
-
-        const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
-        const publicUrl = publicUrlData.publicUrl;
-        const caption = response.caption || "Here is your generated image.";
-
-        const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
-          method: "POST",
-          body: JSON.stringify({ 
-            content: userMessage, 
-            skipAI: true, 
-            aiContent: `![Generated image](${publicUrl})\n\n${caption}` 
-          }),
-        });
-
-        const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
-        if (aiResponse) {
-          aiResponse.usedModel = "flux-schnell";
-          setMessages((prev) => [...prev, aiResponse]);
+    try {
+      // Upload attached files first
+      let uploadedAttachments: any[] = [];
+      if (files && files.length > 0) {
+        setStatusMessage("Uploading attachments...");
+        for (const file of files) {
+          const fileName = `uploads/${chatId}/${Date.now()}_${file.name}`;
+          const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, file, {
+            contentType: file.type,
+            upsert: true,
+          });
+          if (uploadError) throw uploadError;
+          const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+          uploadedAttachments.push({
+            name: file.name,
+            url: publicUrlData.publicUrl,
+            fileType: file.type,
+            size: file.size
+          });
         }
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Unknown error";
-        setImageError("Image generation failed: " + message);
-        setMessages((prev) => prev.filter((m) => m.content !== userMessage));
-      } finally {
-        setIsGeneratingImage(false);
-        setIsSending(false);
-        setStatusMessage("");
-        if (statusInterval) clearInterval(statusInterval);
       }
-    } else {
-      try {
-        const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
-          method: "POST",
-          body: JSON.stringify({
-            content: userMessage,
-            selectedModel,
-            webSearch: isWebSearchRequest,
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          }),
-        });
-        const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
-        if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Unknown error";
-        toast.error("Error sending message: " + message);
-        setMessages((prev) => prev.filter((m) => m.content !== userMessage));
-      } finally {
-        setIsSending(false);
-        setStatusMessage("");
-        if (statusInterval) clearInterval(statusInterval);
+
+      if (isImageRequest) {
+        try {
+          const response = await fetchWithAuth(`/pixazo/generate`, {
+            method: "POST",
+            body: JSON.stringify({ prompt: userMessage, targetModel: selectedModel }),
+          });
+          
+          if (!response.imageUrl) throw new Error("No image URL returned from generator");
+
+          setStatusMessage("Fetching image...");
+          const imgRes = await fetch(response.imageUrl);
+          const blob = await imgRes.blob();
+
+          setStatusMessage("Almost there...");
+          const fileName = `images/${chatId}/${Date.now()}.png`;
+          const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
+            contentType: "image/png",
+            upsert: true,
+          });
+          
+          if (uploadError) throw uploadError;
+
+          const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+          const publicUrl = publicUrlData.publicUrl;
+          const caption = response.caption || "Here is your generated image.";
+
+          const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
+            method: "POST",
+            body: JSON.stringify({ 
+              content: userMessage, 
+              skipAI: true, 
+              aiContent: `![Generated image](${publicUrl})\n\n${caption}`,
+              attachments: uploadedAttachments
+            }),
+          });
+
+          const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
+          if (aiResponse) {
+            aiResponse.usedModel = "flux-schnell";
+            setMessages((prev) => [...prev, aiResponse]);
+          }
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Unknown error";
+          setImageError("Image generation failed: " + message);
+          setMessages((prev) => prev.filter((m) => m.content !== userMessage));
+        } finally {
+          setIsGeneratingImage(false);
+          setIsSending(false);
+          setStatusMessage("");
+          if (statusInterval) clearInterval(statusInterval);
+        }
+      } else {
+        try {
+          const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
+            method: "POST",
+            body: JSON.stringify({
+              content: userMessage,
+              selectedModel,
+              webSearch: isWebSearchRequest,
+              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              attachments: uploadedAttachments
+            }),
+          });
+          const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
+          if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
+        } catch (err: unknown) {
+          const message = err instanceof Error ? err.message : "Unknown error";
+          toast.error("Error sending message: " + message);
+          setMessages((prev) => prev.filter((m) => m.content !== userMessage));
+        } finally {
+          setIsSending(false);
+          setStatusMessage("");
+          if (statusInterval) clearInterval(statusInterval);
+        }
       }
+    } catch (outerErr: unknown) {
+      const message = outerErr instanceof Error ? outerErr.message : "Failed to upload attachments";
+      toast.error(message);
+      setMessages((prev) => prev.filter((m) => m.content !== userMessage));
+      setIsSending(false);
+      setStatusMessage("");
+      if (statusInterval) clearInterval(statusInterval);
     }
   };
 
@@ -384,6 +418,31 @@ export default function ChatSessionPage() {
             {msg.role === "user" ? (
               <div className="group flex max-w-[92%] flex-col items-end sm:max-w-[85%]">
                 <div className="w-full rounded-xl rounded-tr-sm bg-primary p-4 font-mono text-sm whitespace-pre-wrap text-primary-foreground">
+                  {msg.attachments && msg.attachments.length > 0 && (
+                    <div className="flex flex-wrap gap-2 mb-3">
+                      {msg.attachments.map((att, idx) => {
+                        const isImage = att.fileType?.startsWith("image/");
+                        return (
+                          <a 
+                            key={idx} 
+                            href={att.url} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 bg-background/20 hover:bg-background/30 rounded-md px-2 py-1.5 transition-colors border border-primary-foreground/20 text-xs"
+                          >
+                            {isImage ? (
+                              <div className="w-6 h-6 rounded overflow-hidden flex-shrink-0">
+                                <img src={att.url} alt={att.name} className="w-full h-full object-cover" />
+                              </div>
+                            ) : (
+                              <span className="text-primary-foreground/80 font-bold ml-1">FILE</span>
+                            )}
+                            <span className="truncate max-w-[150px]">{att.name}</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
                   {msg.content}
                 </div>
                 <Button
