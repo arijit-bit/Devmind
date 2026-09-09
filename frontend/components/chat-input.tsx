@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Send, Paperclip, Brain, ImagePlus, BookOpen, Globe2, Mic, MoreHorizontal, X } from "lucide-react";
+import { Send, Paperclip, Brain, ImagePlus, BookOpen, Globe2, Mic, MoreHorizontal, X, FileIcon, ImageIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +13,7 @@ import {
 interface ChatInputProps {
   inputVal: string;
   setInputVal: (val: string) => void;
-  handleSend: (e?: React.FormEvent) => void;
+  handleSend: (e?: React.FormEvent, files?: File[]) => void;
   loading: boolean;
   className?: string;
   autoFocus?: boolean;
@@ -32,9 +32,11 @@ export function ChatInput({
   setSelectedChip: externalSetSelectedChip,
 }: ChatInputProps) {
   const [internalSelectedChip, setInternalSelectedChip] = useState<string | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const selectedChip = externalSelectedChip !== undefined ? externalSelectedChip : internalSelectedChip;
   const setSelectedChip = externalSetSelectedChip || setInternalSelectedChip;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -47,8 +49,21 @@ export function ChatInput({
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSend(e as unknown as React.FormEvent);
+      handleSend(e as unknown as React.FormEvent, selectedFiles);
+      setSelectedFiles([]);
     }
+  };
+
+  const onFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setSelectedFiles((prev) => [...prev, ...Array.from(e.target.files!)]);
+    }
+    // reset input so same file can be selected again if removed
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const removeFile = (index: number) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const chips = [
@@ -61,9 +76,41 @@ export function ChatInput({
   return (
     <>
       <form
-        onSubmit={(e) => { e.preventDefault(); handleSend(e); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSend(e, selectedFiles);
+          setSelectedFiles([]);
+        }}
         className={`chat-input-card ${className}`}
       >
+        {/* Attachment Tray */}
+        {selectedFiles.length > 0 && (
+          <div className="flex flex-wrap gap-2 px-4 pt-3 pb-1">
+            {selectedFiles.map((file, idx) => {
+              const isImage = file.type.startsWith("image/");
+              return (
+                <div key={`${file.name}-${idx}`} className="flex items-center gap-2 bg-accent rounded-md px-2 py-1 relative group text-xs border border-border">
+                  {isImage ? (
+                    <div className="w-5 h-5 rounded overflow-hidden relative">
+                      <img src={URL.createObjectURL(file)} alt="preview" className="w-full h-full object-cover" />
+                    </div>
+                  ) : (
+                    <FileIcon size={14} className="text-muted-foreground" />
+                  )}
+                  <span className="truncate max-w-[120px] text-muted-foreground">{file.name}</span>
+                  <button 
+                    type="button" 
+                    onClick={() => removeFile(idx)} 
+                    className="absolute -top-1.5 -right-1.5 bg-background border border-border rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-destructive hover:text-destructive-foreground"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Textarea */}
         <div className="px-4 pt-4 pb-2">
           <textarea
@@ -82,7 +129,20 @@ export function ChatInput({
         <div className="flex items-center justify-between px-3 pb-3">
           {/* Left: attachment + chips */}
           <div className="flex items-center gap-1 flex-wrap">
-            <button type="button" className="chip-btn chip-btn-icon" title="Attach">
+            <input 
+              type="file" 
+              multiple 
+              className="hidden" 
+              ref={fileInputRef} 
+              onChange={onFileSelect} 
+              accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.ts,.tsx,.js,.py,.html,.css" 
+            />
+            <button 
+              type="button" 
+              className="chip-btn chip-btn-icon" 
+              title="Attach" 
+              onClick={() => fileInputRef.current?.click()}
+            >
               <Paperclip size={14} />
             </button>
             

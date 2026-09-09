@@ -1,7 +1,24 @@
-const buildOpenAIMessages = (prompt, options = {}) => [
-    ...(options.systemPrompt ? [{ role: "system", content: options.systemPrompt }] : []),
-    { role: "user", content: prompt }
-];
+const buildOpenAIMessages = (prompt, options = {}) => {
+    let finalPrompt = prompt;
+    if (options.parsedAttachments && options.parsedAttachments.length > 0) {
+        let textAttachments = options.parsedAttachments
+            .filter(a => a.text)
+            .map(a => `\n\n--- Attachment: ${a.originalAttachment?.name || 'File'} ---\n${a.text}\n--- End Attachment ---\n\n`)
+            .join('');
+        
+        let binaryAttachments = options.parsedAttachments.filter(a => a.inlineData).length;
+        if (binaryAttachments > 0) {
+             textAttachments += `\n[System note: ${binaryAttachments} image/binary file(s) were attached but could not be fully read by this specific text-only model fallback.]\n`;
+        }
+
+        finalPrompt = textAttachments + finalPrompt;
+    }
+
+    return [
+        ...(options.systemPrompt ? [{ role: "system", content: options.systemPrompt }] : []),
+        { role: "user", content: finalPrompt }
+    ];
+};
 
 const callGroq = async (prompt, options = {}) => {
     const model = process.env.GROQ_MODEL?.trim() || "groq/compound-mini";
@@ -62,9 +79,24 @@ const callGemini = async (prompt, options = {}) => {
     // Assuming you have @google/genai installed in backend since it was in chats.js
     const { GoogleGenAI } = require("@google/genai");
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    let contents = prompt;
+    if (options.parsedAttachments && options.parsedAttachments.length > 0) {
+        const parts = [];
+        options.parsedAttachments.forEach(att => {
+            if (att.inlineData) {
+                parts.push({ inlineData: att.inlineData });
+            } else if (att.text) {
+                parts.push(`\n\n--- Attachment: ${att.originalAttachment?.name || 'File'} ---\n${att.text}\n--- End Attachment ---\n\n`);
+            }
+        });
+        parts.push(prompt);
+        contents = parts;
+    }
+
     const request = {
         model: "gemini-2.5-flash",
         contents: prompt,
+        contents: contents,
     };
 
     if (options.systemPrompt || (options.maxTokens && options.maxTokens >= 32)) {
@@ -170,6 +202,21 @@ let currentApiIndex = 0;
  */
 const generateLLMResponse = async (prompt, targetModel = 'auto', options = {}) => {
     let failureLog = [];
+
+    // If the request contains image/binary attachments, force Gemini first
+    // because it is the only multimodal model in our chain.
+    const hasVisionAttachments = options.parsedAttachments?.some(a => a.inlineData);
+    if (hasVisionAttachments) {
+        console.log('[LLM Router] Vision attachments detected — routing to Gemini.');
+        try {
+            const response = await callGemini(prompt, options);
+            return { text: response, usedModel: 'gemini' };
+        } catch (error) {
+            console.error('Gemini (vision) failed:', error.message);
+            failureLog.push('gemini (vision) fails');
+            // Fall through to standard routing below, text-only models will get a note
+        }
+    }
 
     // If a specific model is targeted, try only that model
     if (targetModel && targetModel !== 'auto') {

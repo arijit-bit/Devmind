@@ -50,6 +50,9 @@ router.post('/classify-intent', async (req, res) => {
 
         const systemPrompt = `You are a helpful intent classifier for an AI assistant. You must classify the user's prompt into exactly ONE of the following categories:
 - IMAGE_GEN: The user explicitly wants to create, generate, draw, or render a picture, image, poster, or mockup.
+- IMAGE_GEN: The user explicitly wants to create, generate, draw, or render a new picture, image, poster, or mockup.
+- IMAGE_ANALYSIS: The user is asking about, explaining, or analyzing an attached image or screenshot.
+- DOC_ANALYSIS: The user wants to summarize, extract data from, or ask questions about an attached document or code file.
 - WEB_SEARCH: The user wants to search the web, look up current information, or get the latest news on a topic.
 - GENERAL_CHAT: Everything else (e.g., coding help, general questions, casual chat).
 

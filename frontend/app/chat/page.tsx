@@ -82,10 +82,10 @@ export default function ChatIndexPage() {
     } catch {}
   }, []);
 
-  const handleSend = async (e?: React.FormEvent) => {
+  const handleSend = async (e?: React.FormEvent, files?: File[]) => {
     e?.preventDefault();
-    if (!inputVal.trim() || loading) return;
-    const userMessage = inputVal.trim();
+    if (!inputVal.trim() && !(files && files.length > 0)) return;
+    const userMessage = inputVal.trim() || (files && files.length > 0 ? "Attached files for analysis." : "");
     
     setInputVal("");
     setPendingMessage(userMessage);
@@ -155,6 +155,27 @@ export default function ChatIndexPage() {
         }),
       });
 
+      // Upload attached files first
+      let uploadedAttachments: any[] = [];
+      if (files && files.length > 0) {
+        setStatusMessage("Uploading attachments...");
+        for (const file of files) {
+          const fileName = `uploads/${chat.id}/${Date.now()}_${file.name}`;
+          const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, file, {
+            contentType: file.type,
+            upsert: true,
+          });
+          if (uploadError) throw uploadError;
+          const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+          uploadedAttachments.push({
+            name: file.name,
+            url: publicUrlData.publicUrl,
+            fileType: file.type,
+            size: file.size
+          });
+        }
+      }
+
       if (isImageRequest) {
         const response = await fetchWithAuth(`/pixazo/generate`, {
           method: "POST",
@@ -184,7 +205,8 @@ export default function ChatIndexPage() {
           body: JSON.stringify({ 
             content: userMessage, 
             skipAI: true, 
-            aiContent: `![Generated image](${publicUrlData.publicUrl})\n\n${caption}` 
+            aiContent: `![Generated image](${publicUrlData.publicUrl})\n\n${caption}`,
+            attachments: uploadedAttachments
           }),
         });
       } else {
@@ -195,6 +217,7 @@ export default function ChatIndexPage() {
             selectedModel,
             webSearch: isWebSearchRequest,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            attachments: uploadedAttachments
           }),
         });
       }
