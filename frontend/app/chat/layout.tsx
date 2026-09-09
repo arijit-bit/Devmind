@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { fetchWithAuth } from "@/lib/api";
+import { supabase } from "@/lib/supabase";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -215,10 +216,26 @@ export default function ChatLayout({
     const chatId = chatToDelete;
     setChatToDelete(null);
     try {
+      // 1. Cleanup uploaded attachments from Supabase storage
+      const { data: uploadFiles } = await supabase.storage.from("projects").list(`uploads/${chatId}`);
+      if (uploadFiles && uploadFiles.length > 0) {
+        const filesToRemove = uploadFiles.map(x => `uploads/${chatId}/${x.name}`);
+        await supabase.storage.from("projects").remove(filesToRemove);
+      }
+
+      // 2. Cleanup generated images from Supabase storage (Optional: removes them from Gallery as well)
+      const { data: imageFiles } = await supabase.storage.from("projects").list(`images/${chatId}`);
+      if (imageFiles && imageFiles.length > 0) {
+        const filesToRemove = imageFiles.map(x => `images/${chatId}/${x.name}`);
+        await supabase.storage.from("projects").remove(filesToRemove);
+      }
+
       await fetchWithAuth(`/chats/${chatId}`, { method: "DELETE" });
       setChats((prev) => prev.filter((c) => c.id !== chatId));
       if (String(chatId) === currentChatIdFromUrl) router.push("/chat");
-    } catch {}
+    } catch (err) {
+      console.error("Failed to cleanup or delete chat:", err);
+    }
   };
 
   const startEdit = (chat: ChatSummary, e: React.MouseEvent) => {

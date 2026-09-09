@@ -1,4 +1,4 @@
-﻿const express = require('express');
+const express = require('express');
 const router = express.Router();
 const Chat = require('../models/Chat');
 const Message = require('../models/Message');
@@ -130,7 +130,12 @@ router.post('/:id/messages', async (req, res) => {
       historyText = previousTurns
         .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
         .join('\n');
+
       finalPrompt = `Previous conversation history (this chat only):\n${historyText}\n\nCurrent user request: ${content}`;
+    }
+
+    if (req.body.visionAnalysis) {
+      finalPrompt = `[System Note: The user uploaded an image. Vision Analysis: ${req.body.visionAnalysis}]\n\n` + finalPrompt;
     }
 
     let parsedAttachments = [];
@@ -198,8 +203,11 @@ router.delete('/:id', async (req, res) => {
     const chat = await Chat.findOne({ _id: req.params.id, user_id: req.user.id });
     if (!chat) return res.status(404).json({ error: 'Chat not found' });
     const messages = await Message.find({ chat_id: req.params.id }).sort({ timestamp: 1 });
-    await indexGeneratedImagesFromMessages({ userId: req.user.id, messages })
-      .catch((error) => console.error('[Gallery] Failed to preserve chat images:', error));
+    
+    // Cleanup gallery images associated with this chat from the database
+    const GalleryImage = require('../models/GalleryImage');
+    await GalleryImage.deleteMany({ chat_id: req.params.id });
+    
     await Message.deleteMany({ chat_id: req.params.id });
     await Chat.deleteOne({ _id: req.params.id });
     res.status(200).json({ success: true });

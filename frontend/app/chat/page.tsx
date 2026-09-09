@@ -83,70 +83,21 @@ export default function ChatIndexPage() {
   }, []);
 
   const handleSend = async (e?: React.FormEvent, files?: File[]) => {
-    e?.preventDefault();
+    if (e) e.preventDefault();
     if (!inputVal.trim() && !(files && files.length > 0)) return;
-    const userMessage = inputVal.trim() || (files && files.length > 0 ? "Attached files for analysis." : "");
     
+    if (loading) return;
+
+    const userMessage = inputVal.trim() || (files && files.length > 0 ? "Attached files for analysis." : "");
     setInputVal("");
     setPendingMessage(userMessage);
     setLoading(true);
-    setStatusMessage("Classifying intent...");
-    
-    let intent = "GENERAL_CHAT";
-    if (selectedChip === "Create Image") {
-        intent = "IMAGE_GEN";
-    } else if (selectedChip === "Web Search") {
-        intent = "WEB_SEARCH";
-    } else {
-        try {
-            const res = await fetchWithAuth("/llm/classify-intent", {
-                method: "POST",
-                body: JSON.stringify({ prompt: userMessage }),
-            });
-            if (res && res.intent) {
-                intent = res.intent;
-            }
-        } catch (e) {
-            console.error("Intent classification failed:", e);
-        }
-    }
 
-    const isImageRequest = intent === "IMAGE_GEN";
-    const isWebSearchRequest = intent === "WEB_SEARCH";
-
-    setPendingIsImage(isImageRequest);
-
-    let step = 0;
-    let statusInterval: NodeJS.Timeout;
-    
-    if (isImageRequest) {
-      setStatusMessage("Creating image...");
-      statusInterval = setInterval(() => {
-        step++;
-        if (step === 1) setStatusMessage("Generating image...");
-        else if (step === 2) setStatusMessage("Almost there...");
-      }, 2500);
-    } else if (isWebSearchRequest) {
-      setStatusMessage("Searching the web...");
-      statusInterval = setInterval(() => {
-        step++;
-        if (step === 1) setStatusMessage("Reading sources...");
-        else if (step === 2) setStatusMessage("Grounding answer...");
-        else if (step === 3) setStatusMessage("Generating response...");
-        else clearInterval(statusInterval);
-      }, 1200);
-    } else {
-      setStatusMessage("Analyzing request...");
-      statusInterval = setInterval(() => {
-        step++;
-        if (step === 1) setStatusMessage("Selecting model...");
-        else if (step === 2) setStatusMessage("Creating chat...");
-        else if (step === 3) setStatusMessage("Fetching answer...");
-        else clearInterval(statusInterval);
-      }, 900);
-    }
+    let statusInterval: NodeJS.Timeout | undefined;
 
     try {
+      // 1. Create Chat First so we have an ID for uploads
+      setStatusMessage("Creating chat session...");
       const chat = await fetchWithAuth("/chats", {
         method: "POST",
         body: JSON.stringify({
@@ -155,7 +106,7 @@ export default function ChatIndexPage() {
         }),
       });
 
-      // Upload attached files first
+      // 2. Upload attached files
       let uploadedAttachments: any[] = [];
       if (files && files.length > 0) {
         setStatusMessage("Uploading attachments...");
@@ -176,10 +127,60 @@ export default function ChatIndexPage() {
         }
       }
 
+      // 3. Vision Analysis
+      let visionAnalysisText = "";
+      let contextForIntent = userMessage;
+
+      if (uploadedAttachments.length > 0) {
+        setStatusMessage("Analyzing attachment...");
+        const visionRes = await fetchWithAuth("/vision/analyze", {
+            method: "POST",
+            body: JSON.stringify({ prompt: userMessage, attachments: uploadedAttachments })
+        });
+        if (visionRes && visionRes.imageAnalysis) {
+            visionAnalysisText = visionRes.imageAnalysis;
+            contextForIntent = `[User uploaded a file. Analysis: ${visionAnalysisText}]\n\nUser Query: ${userMessage}`;
+        }
+      }
+
+      // 4. Intent Classification
+      setStatusMessage("Classifying intent...");
+      let intent = "GENERAL_CHAT";
+      if (selectedChip === "Create Image") {
+          intent = "IMAGE_GEN";
+      } else if (selectedChip === "Web Search") {
+          intent = "WEB_SEARCH";
+      } else {
+          try {
+              const res = await fetchWithAuth("/llm/classify-intent", {
+                  method: "POST",
+                  body: JSON.stringify({ prompt: contextForIntent }),
+              });
+              if (res && res.intent) {
+                  intent = res.intent;
+              }
+          } catch (e) {
+              console.error("Intent classification failed:", e);
+          }
+      }
+
+      const isImageRequest = intent === "IMAGE_GEN";
+      const isWebSearchRequest = intent === "WEB_SEARCH";
+
+      // 5. Execution
       if (isImageRequest) {
+        setPendingIsImage(true);
+        setStatusMessage("Creating image...");
+        let step = 0;
+        statusInterval = setInterval(() => {
+          step++;
+          if (step === 1) setStatusMessage("Generating image...");
+          else if (step === 2) setStatusMessage("Almost there...");
+        }, 2500);
+
         const response = await fetchWithAuth(`/pixazo/generate`, {
           method: "POST",
-          body: JSON.stringify({ prompt: userMessage, targetModel: selectedModel }),
+          body: JSON.stringify({ prompt: visionAnalysisText ? contextForIntent : userMessage, targetModel: selectedModel }),
         });
         
         if (!response.imageUrl) throw new Error("No image URL returned from generator");
@@ -210,10 +211,17 @@ export default function ChatIndexPage() {
           }),
         });
       } else {
+        if (isWebSearchRequest) {
+          setStatusMessage("Searching the web...");
+        } else {
+          setStatusMessage("Analyzing request...");
+        }
+
         await fetchWithAuth(`/chats/${chat.id}/messages`, {
           method: "POST",
           body: JSON.stringify({
             content: userMessage,
+            visionAnalysis: visionAnalysisText,
             selectedModel,
             webSearch: isWebSearchRequest,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

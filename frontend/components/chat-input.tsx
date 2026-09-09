@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Send, Paperclip, Brain, ImagePlus, BookOpen, Globe2, Mic, MoreHorizontal, X, FileIcon, ImageIcon } from "lucide-react";
+import { Send, Paperclip, ImagePlus, Globe2, Mic, MoreHorizontal, X, FileIcon, ImageIcon, Brain } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -67,10 +67,9 @@ export function ChatInput({
   };
 
   const chips = [
-    { icon: Brain, label: "Reasoning" },
+    { icon: Brain, label: "Brain" },
     { icon: Globe2, label: "Web Search" },
     { icon: ImagePlus, label: "Create Image" },
-    { icon: BookOpen, label: "Deep Research" },
   ];
 
   return (

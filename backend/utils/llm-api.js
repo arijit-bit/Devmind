@@ -1,4 +1,27 @@
 const buildOpenAIMessages = (prompt, options = {}) => {
+    const hasInlineData = options.parsedAttachments?.some(a => a.inlineData);
+
+    if (hasInlineData && options.useVisionFormat !== false) {
+        let contentArray = [{ type: "text", text: prompt }];
+        
+        options.parsedAttachments.forEach(att => {
+            if (att.inlineData) {
+                const dataUrl = `data:${att.inlineData.mimeType};base64,${att.inlineData.data}`;
+                contentArray.push({
+                    type: "image_url",
+                    image_url: { url: dataUrl }
+                });
+            } else if (att.text) {
+                contentArray[0].text += `\n\n--- Attachment: ${att.originalAttachment?.name || 'File'} ---\n${att.text}\n--- End Attachment ---\n\n`;
+            }
+        });
+
+        return [
+            ...(options.systemPrompt ? [{ role: "system", content: options.systemPrompt }] : []),
+            { role: "user", content: contentArray }
+        ];
+    }
+
     let finalPrompt = prompt;
     if (options.parsedAttachments && options.parsedAttachments.length > 0) {
         let textAttachments = options.parsedAttachments
@@ -309,7 +332,49 @@ const checkLLMHealth = async () => {
     };
 };
 
+/**
+ * Specialized fallback chain just for processing images into text descriptions.
+ * Order: Gemini -> OpenRouter -> NVIDIA
+ */
+const analyzeImageVLM = async (prompt, parsedAttachments) => {
+    let failureLog = [];
+    const options = { parsedAttachments, useVisionFormat: true, maxTokens: 1024 };
+
+    // 1. Gemini
+    try {
+        console.log('[VLM] Trying Gemini...');
+        const response = await callGemini(prompt, options);
+        return { text: response, usedModel: 'gemini' };
+    } catch (err) {
+        console.error('[VLM] Gemini failed:', err.message);
+        failureLog.push(`Gemini fails: ${err.message}`);
+    }
+
+    // 2. OpenRouter (assuming GPT-4o or similar handles vision)
+    try {
+        console.log('[VLM] Trying OpenRouter...');
+        const response = await callOpenRouter(prompt, options);
+        return { text: response, usedModel: 'openrouter' };
+    } catch (err) {
+        console.error('[VLM] OpenRouter failed:', err.message);
+        failureLog.push(`OpenRouter fails: ${err.message}`);
+    }
+
+    // 3. NVIDIA (Llama 3.2 Vision)
+    try {
+        console.log('[VLM] Trying NVIDIA...');
+        const response = await callNvidia(prompt, options);
+        return { text: response, usedModel: 'nvidia' };
+    } catch (err) {
+        console.error('[VLM] NVIDIA failed:', err.message);
+        failureLog.push(`NVIDIA fails: ${err.message}`);
+    }
+
+    throw new Error(`All VLM providers failed to analyze the image:\n${failureLog.join('\n')}`);
+};
+
 module.exports = {
     generateLLMResponse,
-    checkLLMHealth
+    checkLLMHealth,
+    analyzeImageVLM
 };
