@@ -27,3 +27,9 @@
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
+
+@media (hover: none) {
+  .cardActionBtn {
+    opacity: 1 !important;
+  }
+}

@@ -2,9 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ImageIcon, Search, Sparkles, Star } from "lucide-react";
+import { ImageIcon, Search, Sparkles, Star, Trash2 } from "lucide-react";
 import { fetchWithAuth } from "@/lib/api";
 import { GalleryImage, getImageTitle, groupGalleryImages } from "@/lib/gallery";
+import { supabase } from "@/lib/supabase";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
 import styles from "./gallery.module.css";
 
@@ -15,6 +26,8 @@ export default function GalleryPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<GalleryFilter>("all");
+  const [imageToDelete, setImageToDelete] = useState<GalleryImage | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     fetchWithAuth("/gallery")
@@ -50,6 +63,28 @@ export default function GalleryPage() {
         item.id === image.id ? { ...item, isStarred: image.isStarred } : item
       )));
       toast.error(error instanceof Error ? error.message : "Could not update favorite");
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!imageToDelete || deleting) return;
+    setDeleting(true);
+    const target = imageToDelete;
+    try {
+      if (target.storagePath) {
+        const { error } = await supabase.storage.from("projects").remove([target.storagePath]);
+        if (error) {
+          console.warn("Storage removal warning:", error);
+        }
+      }
+      await fetchWithAuth(`/gallery/${target.id}`, { method: "DELETE" });
+      setImages((current) => current.filter((item) => item.id !== target.id));
+      toast.success("Image permanently deleted");
+      setImageToDelete(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete image");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -166,11 +201,25 @@ export default function GalleryPage() {
                         event.stopPropagation();
                         toggleStar(image);
                       }}
-                      className={`absolute left-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-black/65 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white/70 sm:opacity-0 sm:group-hover:opacity-100 ${
-                        image.isStarred ? "opacity-100 text-amber-300" : ""
+                      className={`absolute left-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:bg-black/65 focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-white/70 opacity-100 ${styles.cardActionBtn} ${
+                        image.isStarred ? "text-amber-300 sm:opacity-100" : "sm:opacity-0 sm:group-hover:opacity-100"
                       }`}
                     >
                       <Star size={17} fill={image.isStarred ? "currentColor" : "none"} />
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label="Delete image"
+                      title="Delete image"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setImageToDelete(image);
+                      }}
+                      className={`absolute right-2.5 top-2.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white shadow-lg backdrop-blur-md transition hover:scale-105 hover:border-destructive/60 hover:bg-destructive hover:text-white focus:opacity-100 focus:outline-none focus:ring-2 focus:ring-destructive/70 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 ${styles.cardActionBtn}`}
+                    >
+                      <Trash2 size={16} />
                     </button>
                   </article>
                 ))}
@@ -179,6 +228,47 @@ export default function GalleryPage() {
           ))}
         </div>
       )}
+
+      <AlertDialog open={!!imageToDelete} onOpenChange={(open) => !deleting && !open && setImageToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this image?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the image from Supabase Storage and your Gallery. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {imageToDelete && (
+            <div className="my-2 flex items-center gap-3 rounded-lg border border-border bg-muted/40 p-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imageToDelete.url}
+                alt={getImageTitle(imageToDelete)}
+                className="h-12 w-12 rounded-md object-cover"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-foreground">
+                  {getImageTitle(imageToDelete)}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  {new Date(imageToDelete.createdAt).toLocaleDateString(undefined, {
+                    dateStyle: "medium",
+                  })}
+                </p>
+              </div>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting…" : "Delete permanently"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
