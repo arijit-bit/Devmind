@@ -89,7 +89,7 @@ export default function GalleryPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-3 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className="mx-auto w-full max-w-400 px-3 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-primary">
@@ -183,7 +183,7 @@ export default function GalleryPage() {
                           loading="lazy"
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.035]"
                         />
-                        <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/75 to-transparent opacity-80" />
+                        <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-black/75 to-transparent opacity-80" />
                         <div className="absolute inset-x-0 bottom-0 p-3 text-white">
                           <p className="line-clamp-2 text-xs font-medium leading-relaxed sm:text-sm">
                             {getImageTitle(image)}
