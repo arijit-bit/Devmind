@@ -174,65 +174,16 @@ export default function ChatSessionPage() {
     const userMessage = inputVal.trim() || (files && files.length > 0 ? "Attached files for analysis." : "");
     setInputVal("");
     setIsSending(true);
-    setMessages((prev) => [...prev, { id: Date.now(), role: "user", content: userMessage }]);
-    setStatusMessage("Classifying intent...");
 
-    let intent = "GENERAL_CHAT";
-    if (selectedChip === "Create Image") {
-        intent = "IMAGE_GEN";
-    } else if (selectedChip === "Web Search") {
-        intent = "WEB_SEARCH";
-    } else {
-        try {
-            const res = await fetchWithAuth("/llm/classify-intent", {
-                method: "POST",
-                body: JSON.stringify({ prompt: userMessage }),
-            });
-            if (res && res.intent) {
-                intent = res.intent;
-            }
-        } catch (e) {
-            console.error("Intent classification failed:", e);
-        }
-    }
-
-    const isImageRequest = intent === "IMAGE_GEN";
-    const isWebSearchRequest = intent === "WEB_SEARCH";
-
-    let statusInterval: NodeJS.Timeout | undefined;
-    if (isImageRequest) {
-      setIsGeneratingImage(true);
-      setImageError(null);
-      setLastImagePrompt(userMessage);
-      setStatusMessage("Creating image...");
-      let step = 0;
-      statusInterval = setInterval(() => {
-        step++;
-        if (step === 1) setStatusMessage("Generating image...");
-        else if (step === 2) setStatusMessage("Almost there...");
-      }, 2500);
-    } else if (isWebSearchRequest) {
-      setStatusMessage("Searching the web...");
-      let step = 0;
-      statusInterval = setInterval(() => {
-        step++;
-        if (step === 1) setStatusMessage("Reading sources...");
-        else if (step === 2) setStatusMessage("Grounding answer...");
-        else if (step === 3) setStatusMessage("Generating response...");
-        else if (statusInterval) clearInterval(statusInterval);
-      }, 1200);
-    } else if (messages.length === 0) {
-      setStatusMessage("Analyzing request...");
-      let step = 0;
-      statusInterval = setInterval(() => {
-        step++;
-        if (step === 1) setStatusMessage("Selecting model...");
-        else if (step === 2) setStatusMessage("Fetching answer...");
-        else if (statusInterval) clearInterval(statusInterval);
-      }, 1000);
-    } else {
-      setStatusMessage("");
-    }
+    const localAttachments = files ? Array.from(files).map(f => ({
+      name: f.name,
+      url: URL.createObjectURL(f),
+      fileType: f.type,
+      size: f.size
+    })) : [];
+    
+    const tempId = Date.now().toString();
+    setMessages((prev) => [...prev, { id: tempId, role: "user", content: userMessage, attachments: localAttachments }]);
 
     // Auto-rename if this is the first message
     if (messages.length === 0) {
@@ -247,8 +198,10 @@ export default function ChatSessionPage() {
       } catch {}
     }
 
+    let statusInterval: NodeJS.Timeout | undefined;
+
     try {
-      // Upload attached files first
+      // 1. Upload attached files
       let uploadedAttachments: any[] = [];
       if (files && files.length > 0) {
         setStatusMessage("Uploading attachments...");
@@ -269,85 +222,161 @@ export default function ChatSessionPage() {
         }
       }
 
-      if (isImageRequest) {
-        try {
-          const response = await fetchWithAuth(`/pixazo/generate`, {
+      // 2. Vision Analysis (Early Textual Grounding)
+      let visionAnalysisText = "";
+      let contextForIntent = userMessage;
+
+      if (uploadedAttachments.length > 0) {
+        setStatusMessage("Analyzing image...");
+        const visionRes = await fetchWithAuth("/vision/analyze", {
             method: "POST",
-            body: JSON.stringify({ prompt: userMessage, targetModel: selectedModel }),
-          });
-          
-          if (!response.imageUrl) throw new Error("No image URL returned from generator");
-
-          setStatusMessage("Fetching image...");
-          const imgRes = await fetch(response.imageUrl);
-          const blob = await imgRes.blob();
-
-          setStatusMessage("Almost there...");
-          const fileName = `images/${chatId}/${Date.now()}.png`;
-          const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
-            contentType: "image/png",
-            upsert: true,
-          });
-          
-          if (uploadError) throw uploadError;
-
-          const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
-          const publicUrl = publicUrlData.publicUrl;
-          const caption = response.caption || "Here is your generated image.";
-
-          const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
-            method: "POST",
-            body: JSON.stringify({ 
-              content: userMessage, 
-              skipAI: true, 
-              aiContent: `![Generated image](${publicUrl})\n\n${caption}`,
-              attachments: uploadedAttachments
-            }),
-          });
-
-          const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
-          if (aiResponse) {
-            aiResponse.usedModel = "flux-schnell";
-            setMessages((prev) => [...prev, aiResponse]);
-          }
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : "Unknown error";
-          setImageError("Image generation failed: " + message);
-          setMessages((prev) => prev.filter((m) => m.content !== userMessage));
-        } finally {
-          setIsGeneratingImage(false);
-          setIsSending(false);
-          setStatusMessage("");
-          if (statusInterval) clearInterval(statusInterval);
-        }
-      } else {
-        try {
-          const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
-            method: "POST",
-            body: JSON.stringify({
-              content: userMessage,
-              selectedModel,
-              webSearch: isWebSearchRequest,
-              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              attachments: uploadedAttachments
-            }),
-          });
-          const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
-          if (aiResponse) setMessages((prev) => [...prev, aiResponse]);
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : "Unknown error";
-          toast.error("Error sending message: " + message);
-          setMessages((prev) => prev.filter((m) => m.content !== userMessage));
-        } finally {
-          setIsSending(false);
-          setStatusMessage("");
-          if (statusInterval) clearInterval(statusInterval);
+            body: JSON.stringify({ prompt: userMessage, attachments: uploadedAttachments })
+        });
+        if (visionRes && visionRes.imageAnalysis) {
+            visionAnalysisText = visionRes.imageAnalysis;
+            contextForIntent = `[User uploaded an image. Vision Analysis: ${visionAnalysisText}]\n\nUser Query: ${userMessage}`;
         }
       }
+
+      // 3. Intent Classification
+      setStatusMessage("Classifying intent...");
+      let intent = "GENERAL_CHAT";
+      if (selectedChip === "Create Image") {
+          intent = "IMAGE_GEN";
+      } else if (selectedChip === "Web Search") {
+          intent = "WEB_SEARCH";
+      } else {
+          try {
+              const res = await fetchWithAuth("/llm/classify-intent", {
+                  method: "POST",
+                  body: JSON.stringify({ prompt: contextForIntent }),
+              });
+              if (res && res.intent) {
+                  intent = res.intent;
+              }
+          } catch (e) {
+              console.error("Intent classification failed:", e);
+          }
+      }
+
+      const isImageRequest = intent === "IMAGE_GEN";
+      const isWebSearchRequest = intent === "WEB_SEARCH";
+
+      // 4. Branching Execution
+      if (isImageRequest) {
+        setIsGeneratingImage(true);
+        setImageError(null);
+        setLastImagePrompt(userMessage);
+        setStatusMessage("Creating image...");
+        let step = 0;
+        statusInterval = setInterval(() => {
+          step++;
+          if (step === 1) setStatusMessage("Generating image...");
+          else if (step === 2) setStatusMessage("Almost there...");
+        }, 2500);
+
+        const response = await fetchWithAuth(`/pixazo/generate`, {
+          method: "POST",
+          // Pass the enriched context so the generator knows about the uploaded image
+          body: JSON.stringify({ prompt: visionAnalysisText ? contextForIntent : userMessage, targetModel: selectedModel }),
+        });
+        
+        if (!response.imageUrl) throw new Error("No image URL returned from generator");
+
+        setStatusMessage("Fetching image...");
+        const imgRes = await fetch(response.imageUrl);
+        const blob = await imgRes.blob();
+
+        setStatusMessage("Almost there...");
+        const fileName = `images/${chatId}/${Date.now()}.png`;
+        const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
+          contentType: "image/png",
+          upsert: true,
+        });
+        
+        if (uploadError) throw uploadError;
+
+        const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+        const publicUrl = publicUrlData.publicUrl;
+        const caption = response.caption || "Here is your generated image.";
+
+        const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ 
+            content: userMessage, 
+            skipAI: true, 
+            aiContent: `![Generated image](${publicUrl})\n\n${caption}`,
+            attachments: uploadedAttachments
+          }),
+        });
+
+        const savedUserMsg = newDocs.find((m: ChatMessage) => m.role === "user");
+        const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
+        
+        setMessages((prev) => {
+          const updated = prev.map(m => (m.id === tempId && savedUserMsg ? savedUserMsg : m));
+          if (aiResponse) {
+            aiResponse.usedModel = "flux-schnell";
+            updated.push(aiResponse);
+          }
+          return updated;
+        });
+
+        setIsGeneratingImage(false);
+      } else {
+        if (isWebSearchRequest) {
+          setStatusMessage("Searching the web...");
+          let step = 0;
+          statusInterval = setInterval(() => {
+            step++;
+            if (step === 1) setStatusMessage("Reading sources...");
+            else if (step === 2) setStatusMessage("Grounding answer...");
+            else if (step === 3) setStatusMessage("Generating response...");
+            else if (statusInterval) clearInterval(statusInterval);
+          }, 1200);
+        } else {
+          setStatusMessage("Analyzing request...");
+          let step = 0;
+          statusInterval = setInterval(() => {
+            step++;
+            if (step === 1) setStatusMessage("Selecting model...");
+            else if (step === 2) setStatusMessage("Fetching answer...");
+            else if (statusInterval) clearInterval(statusInterval);
+          }, 1000);
+        }
+
+        const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
+          method: "POST",
+          body: JSON.stringify({
+            content: userMessage,
+            visionAnalysis: visionAnalysisText,
+            selectedModel,
+            webSearch: isWebSearchRequest,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            attachments: uploadedAttachments
+          }),
+        });
+
+        const savedUserMsg = newDocs.find((m: ChatMessage) => m.role === "user");
+        const aiResponse = newDocs.find((m: ChatMessage) => m.role === "ai");
+        
+        setMessages((prev) => {
+          const updated = prev.map(m => (m.id === tempId && savedUserMsg ? savedUserMsg : m));
+          if (aiResponse) updated.push(aiResponse);
+          return updated;
+        });
+      }
+
     } catch (outerErr: unknown) {
-      const message = outerErr instanceof Error ? outerErr.message : "Failed to upload attachments";
-      toast.error(message);
-      setMessages((prev) => prev.filter((m) => m.content !== userMessage));
+      const message = outerErr instanceof Error ? outerErr.message : "Failed to process message";
+      if (isGeneratingImage) {
+        setImageError("Image generation failed: " + message);
+        setIsGeneratingImage(false);
+      } else {
+        toast.error(message);
+      }
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+    } finally {
       setIsSending(false);
       setStatusMessage("");
       if (statusInterval) clearInterval(statusInterval);

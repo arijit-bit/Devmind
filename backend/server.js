@@ -50,6 +50,7 @@ const chatsRoutes = require('./routes/chats');
 const galleryRoutes = require('./routes/gallery');
 const llmRoutes = require('./routes/llm');
 const pixazoRoutes = require('./routes/pixazo');
+const visionRoutes = require('./routes/vision');
 const { checkLLMHealth } = require('./utils/llm-api');
 
 app.use('/api/auth', authRoutes);
@@ -57,6 +58,7 @@ app.use('/api/chats', chatsRoutes);
 app.use('/api/gallery', galleryRoutes);
 app.use('/api/llm', llmRoutes);
 app.use('/api/pixazo', pixazoRoutes);
+app.use('/api/vision', visionRoutes);
 
 app.get('/api/health', async (req, res) => {
   try {
