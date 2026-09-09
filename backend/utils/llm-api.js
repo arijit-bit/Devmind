@@ -203,6 +203,21 @@ let currentApiIndex = 0;
 const generateLLMResponse = async (prompt, targetModel = 'auto', options = {}) => {
     let failureLog = [];
 
+    // If the request contains image/binary attachments, force Gemini first
+    // because it is the only multimodal model in our chain.
+    const hasVisionAttachments = options.parsedAttachments?.some(a => a.inlineData);
+    if (hasVisionAttachments) {
+        console.log('[LLM Router] Vision attachments detected — routing to Gemini.');
+        try {
+            const response = await callGemini(prompt, options);
+            return { text: response, usedModel: 'gemini' };
+        } catch (error) {
+            console.error('Gemini (vision) failed:', error.message);
+            failureLog.push('gemini (vision) fails');
+            // Fall through to standard routing below, text-only models will get a note
+        }
+    }
+
     // If a specific model is targeted, try only that model
     if (targetModel && targetModel !== 'auto') {
         const apiIndex = apis.findIndex(a => a.name === targetModel);
