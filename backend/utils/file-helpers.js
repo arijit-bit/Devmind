@@ -35,10 +35,15 @@ const isTextFile = (mimeType, filename) => {
  * @returns {Promise<Object>} - { text, originalAttachment } for text files, { inlineData: { data, mimeType }, originalAttachment } for binary files
  */
 const prepareAttachmentForLLM = async (attachment) => {
-  const { url, fileType, name } = attachment;
-  if (!url) throw new Error('Attachment missing URL');
+  const { url, fileType, name, data } = attachment;
+  if (!url && !data) throw new Error('Attachment missing URL and data');
 
-  const buffer = await fetchFileBuffer(url);
+  let buffer;
+  if (data) {
+    buffer = Buffer.from(data.split(',').pop(), 'base64');
+  } else {
+    buffer = await fetchFileBuffer(url);
+  }
 
   if (isTextFile(fileType, name)) {
     return { text: buffer.toString('utf-8'), originalAttachment: attachment };

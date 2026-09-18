@@ -140,11 +140,18 @@ export default function ChatSessionPage() {
       .finally(() => setLoading(false));
 
     fetchWithAuth("/chats")
-      .then((data: ChatSummary[]) => {
-        const currentChat = data.find((chat) => String(chat.id) === String(chatId));
-        setChatTitle(currentChat?.title || "New Chat");
+      .then((data: any[]) => {
+        if (chatId?.startsWith('temp-')) {
+          setChatTitle("Temporary Chat");
+        } else {
+          const currentChat = data.find((chat) => String(chat.id) === String(chatId));
+          setChatTitle(currentChat?.title || "New Chat");
+          if (currentChat) {
+            console.log(`[DEBUG] Chat Context for ${chatId}:`, currentChat.context);
+          }
+        }
       })
-      .catch(() => setChatTitle("New Chat"));
+      .catch(() => setChatTitle(chatId?.startsWith('temp-') ? "Temporary Chat" : "New Chat"));
   }, [chatId]);
 
   useEffect(() => {
@@ -186,7 +193,7 @@ export default function ChatSessionPage() {
     setMessages((prev) => [...prev, { id: tempId, role: "user", content: userMessage, attachments: localAttachments }]);
 
     // Auto-rename if this is the first message
-    if (messages.length === 0) {
+    if (messages.length === 0 && !chatId?.startsWith('temp-')) {
       try {
         const title = userMessage.slice(0, 30) + (userMessage.length > 30 ? "..." : "");
         await fetchWithAuth(`/chats/${chatId}`, {
@@ -201,24 +208,39 @@ export default function ChatSessionPage() {
     let statusInterval: NodeJS.Timeout | undefined;
 
     try {
-      // 1. Upload attached files
+      // 1. Process attached files
       let uploadedAttachments: any[] = [];
       if (files && files.length > 0) {
-        setStatusMessage("Uploading attachments...");
+        setStatusMessage("Processing attachments...");
         for (const file of files) {
-          const fileName = `uploads/${chatId}/${Date.now()}_${file.name}`;
-          const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, file, {
-            contentType: file.type,
-            upsert: true,
-          });
-          if (uploadError) throw uploadError;
-          const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
-          uploadedAttachments.push({
-            name: file.name,
-            url: publicUrlData.publicUrl,
-            fileType: file.type,
-            size: file.size
-          });
+          if (chatId?.startsWith('temp-')) {
+            const base64Str = await new Promise<string>((resolve) => {
+              const reader = new FileReader();
+              reader.onloadend = () => resolve(reader.result as string);
+              reader.readAsDataURL(file);
+            });
+            uploadedAttachments.push({
+              name: file.name,
+              url: URL.createObjectURL(file), // for local display
+              data: base64Str, // for backend processing
+              fileType: file.type,
+              size: file.size
+            });
+          } else {
+            const fileName = `uploads/${chatId}/${Date.now()}_${file.name}`;
+            const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, file, {
+              contentType: file.type,
+              upsert: true,
+            });
+            if (uploadError) throw uploadError;
+            const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+            uploadedAttachments.push({
+              name: file.name,
+              url: publicUrlData.publicUrl,
+              fileType: file.type,
+              size: file.size
+            });
+          }
         }
       }
 
@@ -286,18 +308,24 @@ export default function ChatSessionPage() {
         setStatusMessage("Fetching image...");
         const imgRes = await fetch(response.imageUrl);
         const blob = await imgRes.blob();
-
-        setStatusMessage("Almost there...");
-        const fileName = `images/${chatId}/${Date.now()}.png`;
-        const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
-          contentType: "image/png",
-          upsert: true,
-        });
         
-        if (uploadError) throw uploadError;
+        let publicUrl;
+        if (chatId?.startsWith('temp-')) {
+          publicUrl = URL.createObjectURL(blob);
+        } else {
+          setStatusMessage("Almost there...");
+          const fileName = `images/${chatId}/${Date.now()}.png`;
+          const { error: uploadError } = await supabase.storage.from("projects").upload(fileName, blob, {
+            contentType: "image/png",
+            upsert: true,
+          });
+          
+          if (uploadError) throw uploadError;
 
-        const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
-        const publicUrl = publicUrlData.publicUrl;
+          const { data: publicUrlData } = supabase.storage.from("projects").getPublicUrl(fileName);
+          publicUrl = publicUrlData.publicUrl;
+        }
+
         const caption = response.caption || "Here is your generated image.";
 
         const newDocs = await fetchWithAuth(`/chats/${chatId}/messages`, {
@@ -306,7 +334,8 @@ export default function ChatSessionPage() {
             content: userMessage, 
             skipAI: true, 
             aiContent: `![Generated image](${publicUrl})\n\n${caption}`,
-            attachments: uploadedAttachments
+            attachments: uploadedAttachments,
+            historyText: chatId?.startsWith('temp-') ? messages.map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n') : undefined
           }),
         });
 
@@ -353,7 +382,8 @@ export default function ChatSessionPage() {
             selectedModel,
             webSearch: isWebSearchRequest,
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            attachments: uploadedAttachments
+            attachments: uploadedAttachments,
+            historyText: chatId?.startsWith('temp-') ? messages.map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n') : undefined
           }),
         });
 
