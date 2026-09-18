@@ -622,7 +622,10 @@ export default function ChatLayout({
               variant="ghost"
               size="sm"
               className="h-8 px-3 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
-              onClick={() => toast.info("Temporary chat initiated (UI Placeholder)")}
+              onClick={() => {
+                const tempId = `temp-${Date.now()}`;
+                router.push(`/chat/${tempId}`);
+              }}
             >
               Temporary chat
             </Button>

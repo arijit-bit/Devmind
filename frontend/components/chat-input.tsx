@@ -33,6 +33,7 @@ export function ChatInput({
 }: ChatInputProps) {
   const [internalSelectedChip, setInternalSelectedChip] = useState<string | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const selectedChip = externalSelectedChip !== undefined ? externalSelectedChip : internalSelectedChip;
   const setSelectedChip = externalSetSelectedChip || setInternalSelectedChip;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -66,6 +67,24 @@ export function ChatInput({
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const onDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const onDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      setSelectedFiles((prev) => [...prev, ...Array.from(e.dataTransfer.files)]);
+    }
+  };
+
   const chips = [
     { icon: Brain, label: "Brain" },
     { icon: Globe2, label: "Web Search" },
@@ -80,7 +99,10 @@ export function ChatInput({
           handleSend(e, selectedFiles);
           setSelectedFiles([]);
         }}
-        className={`chat-input-card ${className}`}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        className={`chat-input-card ${isDragging ? "border-primary bg-primary/10 border-dashed" : ""} ${className}`}
       >
         {/* Attachment Tray */}
         {selectedFiles.length > 0 && (
@@ -117,7 +139,7 @@ export function ChatInput({
             value={inputVal}
             onChange={(e) => setInputVal(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Initiate a query or send a command to the AI..."
+            placeholder={isDragging ? "Drop files here..." : "Initiate a query or send a command to the AI..."}
             rows={1}
             className="chat-textarea min-h-[24px] max-h-[200px]"
             autoFocus={autoFocus}

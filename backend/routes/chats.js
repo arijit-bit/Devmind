@@ -78,6 +78,9 @@ router.post('/', async (req, res) => {
 
 router.get('/:id/messages', async (req, res) => {
   try {
+    if (req.params.id.startsWith('temp-')) {
+      return res.json([]);
+    }
     const chat = await Chat.findOne({ _id: req.params.id, user_id: req.user.id });
     if (!chat) return res.status(404).json({ error: 'Chat not found' });
     const messages = await Message.find({ chat_id: req.params.id }).sort({ timestamp: 1 });
@@ -92,46 +95,65 @@ router.post('/:id/messages', async (req, res) => {
   const { content, skipAI, aiContent, selectedModel, webSearch, timeZone, attachments } = req.body;
   if (!content) return res.status(400).json({ error: 'Content is required' });
 
-  try {
-    const chat = await Chat.findOne({ _id: req.params.id, user_id: req.user.id });
-    if (!chat) return res.status(404).json({ error: 'Chat not found' });
+  const isTemp = req.params.id.startsWith('temp-');
 
-    const userMessage = new Message({ chat_id: req.params.id, role: 'user', content, attachments: attachments || [] });
-    await userMessage.save();
+  try {
+    let chat = null;
+    if (!isTemp) {
+      chat = await Chat.findOne({ _id: req.params.id, user_id: req.user.id });
+      if (!chat) return res.status(404).json({ error: 'Chat not found' });
+      // Debug logging for context as requested
+      console.log(`[DEBUG] Chat Context for ${req.params.id}:`, chat.context);
+    }
+
+    const userMessage = new Message({ chat_id: isTemp ? null : req.params.id, role: 'user', content, attachments: attachments || [] });
+    if (!isTemp) {
+      await userMessage.save();
+    } else {
+      userMessage._id = require('mongoose').Types.ObjectId();
+    }
 
     if (skipAI) {
       const responseMessages = [formatDoc(userMessage)];
       if (aiContent) {
-        const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiContent });
-        await aiMessage.save();
-        await indexGeneratedImageMessage({
-          userId: req.user.id,
-          chatId: chat._id,
-          message: aiMessage,
-          prompt: content,
-        }).catch((error) => console.error('[Gallery] Failed to index generated image:', error));
+        const aiMessage = new Message({ chat_id: isTemp ? null : req.params.id, role: 'ai', content: aiContent });
+        if (!isTemp) {
+          await aiMessage.save();
+          await indexGeneratedImageMessage({
+            userId: req.user.id,
+            chatId: chat._id,
+            message: aiMessage,
+            prompt: content,
+          }).catch((error) => console.error('[Gallery] Failed to index generated image:', error));
+          // Update context
+          chat.context += `\nUser: ${content}\nAssistant: ${aiContent}`;
+          await chat.save();
+        } else {
+          aiMessage._id = require('mongoose').Types.ObjectId();
+        }
         responseMessages.push(formatDoc(aiMessage));
       }
       return res.status(201).json(responseMessages);
     }
 
-    const historyMessages = (await Message
-      .find({ chat_id: req.params.id })
-      .sort({ timestamp: -1 })
-      .limit(20))
-      .reverse();
-
-    const previousTurns = historyMessages
-      .filter(m => m._id.toString() !== userMessage._id.toString());
-
     let historyText = '';
     let finalPrompt = content;
-    if (previousTurns.length > 0) {
-      historyText = previousTurns
-        .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
-        .join('\n');
-
-      finalPrompt = `Previous conversation history (this chat only):\n${historyText}\n\nCurrent user request: ${content}`;
+    let previousTurns = [];
+    
+    if (isTemp) {
+      // Temp chats don't have DB context. If frontend passes historyMessages, we could use it.
+      // But for now, we'll just use the content directly.
+      if (req.body.historyText) {
+        historyText = req.body.historyText;
+        finalPrompt = `Previous conversation history (this chat only):\n${historyText}\n\nCurrent user request: ${content}`;
+      }
+    } else {
+      historyText = chat.context || '';
+      if (historyText.length > 0) {
+        finalPrompt = `Previous conversation history (this chat only):\n${historyText}\n\nCurrent user request: ${content}`;
+      }
+      // Load last few messages to see if web search should continue (hack for shouldContinueWebSearch)
+      previousTurns = await Message.find({ chat_id: req.params.id }).sort({ timestamp: -1 }).limit(10).then(msgs => msgs.reverse());
     }
 
     if (req.body.visionAnalysis) {
@@ -171,8 +193,15 @@ router.post('/:id/messages', async (req, res) => {
       usedModel = "none";
     }
 
-    const aiMessage = new Message({ chat_id: req.params.id, role: 'ai', content: aiResponse, usedModel });
-    await aiMessage.save();
+    const aiMessage = new Message({ chat_id: isTemp ? null : req.params.id, role: 'ai', content: aiResponse, usedModel });
+    if (!isTemp) {
+      await aiMessage.save();
+      // Update context in DB
+      chat.context += `\nUser: ${content}\nAssistant: ${aiResponse}`;
+      await chat.save();
+    } else {
+      aiMessage._id = require('mongoose').Types.ObjectId();
+    }
 
     res.status(201).json([formatDoc(userMessage), formatDoc(aiMessage)]);
   } catch (error) {
